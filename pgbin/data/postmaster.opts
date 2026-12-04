@@ -1,0 +1,1 @@
+D:/claude projects/company-ops-platform/pgbin/node_modules/@embedded-postgres/windows-x64/native/bin/postgres.exe "-D" "D:/claude projects/company-ops-platform/pgbin/data" "-p" "5433"

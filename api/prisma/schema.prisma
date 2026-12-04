@@ -1,0 +1,669 @@
+// Company Operations Platform - Prisma schema (PostgreSQL)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums ----------
+
+enum GlobalRole {
+  SUPER_ADMIN
+  ADMIN
+  OPERATIONS_MANAGER
+  HR_MANAGER
+  MARKETING_MANAGER
+  EMPLOYEE
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  SUSPENDED
+  RESIGNED
+  TERMINATED
+}
+
+enum ProjectCategory {
+  INTERNAL_PRODUCT
+  CLIENT_PROJECT
+  SAAS_PRODUCT
+  MARKETING_INITIATIVE
+  BUSINESS_DEVELOPMENT
+  INTERNAL_OPERATIONS
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  AT_RISK
+  COMPLETED
+  ARCHIVED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ChecklistRecurrence {
+  EVERY_WORKDAY
+  EVERY_CALENDAR_DAY
+  SELECTED_WEEKDAYS
+  WEEKLY
+  MONTHLY
+}
+
+enum ChecklistStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+  NOT_APPLICABLE
+  MISSED
+}
+
+enum MeasurementType {
+  COUNT
+  PERCENTAGE
+  CURRENCY
+  DURATION
+  BOOLEAN
+  RATING
+  CUSTOM
+}
+
+enum KpiPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+}
+
+enum KpiAggregation {
+  SUM
+  AVERAGE
+  LATEST
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  REVISION_REQUESTED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  ON_LEAVE
+  HOLIDAY
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  BLOCKED
+  DONE
+  SKIPPED
+}
+
+enum CustomerStatus {
+  LEAD
+  PROSPECT
+  ONBOARDING
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  CHURNED
+}
+
+enum BillingFrequency {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+  CUSTOM
+  ONE_TIME
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PAID
+  UNPAID
+  PARTIAL
+  OVERDUE
+}
+
+// ---------- People ----------
+
+model Department {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  employees Employee[]
+}
+
+model Employee {
+  id             String           @id @default(cuid())
+  employeeCode   String           @unique
+  fullName       String
+  email          String           @unique
+  passwordHash   String
+  phone          String?
+  role           GlobalRole       @default(EMPLOYEE)
+  status         EmploymentStatus @default(ACTIVE)
+  jobTitle       String?
+  employmentType String           @default("FULL_TIME")
+  joinedAt       DateTime         @default(now())
+  departmentId   String?
+  department     Department?      @relation(fields: [departmentId], references: [id])
+  managerId      String?
+  manager        Employee?        @relation("ManagerReports", fields: [managerId], references: [id])
+  reports        Employee[]       @relation("ManagerReports")
+  emergencyContact String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  assignments       ProjectAssignment[]
+  managedProjects   Project[]           @relation("ProjectManager")
+  opsProjects       Project[]           @relation("ProjectOpsManager")
+  mktProjects       Project[]           @relation("ProjectMarketingManager")
+  completions       ChecklistCompletion[]
+  kpiSubmissions    KpiSubmission[]
+  reviewedSubmissions KpiSubmission[]   @relation("KpiReviewer")
+  attendance        AttendanceRecord[]
+  leaveRequests     LeaveRequest[]      @relation("LeaveRequester")
+  leaveDecisions    LeaveRequest[]      @relation("LeaveDecider")
+  assignedTasks     Task[]              @relation("TaskAssignee")
+  createdTasks      Task[]              @relation("TaskCreator")
+  taskComments      TaskComment[]
+  customersSales    Customer[]          @relation("CustomerSalesRep")
+  customersSupport  Customer[]          @relation("CustomerSupportRep")
+  customersImpl     Customer[]          @relation("CustomerImplementer")
+  interactions      CustomerInteraction[]
+  accountSubscriptions Subscription[]   @relation("SubscriptionAccountManager")
+  notifications     Notification[]
+  activities        ActivityLog[]      @relation("ActivityActor")
+  subjectActivities ActivityLog[]      @relation("ActivitySubject")
+  kpiDefinitionsCreated KpiDefinition[] @relation("KpiCreator")
+  kpiAssignedTo     KpiDefinition[]    @relation("KpiAssignee")
+  checklistItemsAssigned ChecklistItem[] @relation("ChecklistAssignee")
+  evidence          Evidence[]
+}
+
+// ---------- Projects & positions ----------
+
+model Project {
+  id                    String          @id @default(cuid())
+  name                  String          @unique
+  description           String?
+  category              ProjectCategory @default(INTERNAL_PRODUCT)
+  type                  String?
+  status                ProjectStatus   @default(PLANNING)
+  color                 String          @default("#F47735")
+  objectives            String?
+  startDate             DateTime?
+  expectedLaunchDate    DateTime?
+  projectManagerId      String?
+  projectManager        Employee?       @relation("ProjectManager", fields: [projectManagerId], references: [id])
+  operationalManagerId  String?
+  operationalManager    Employee?       @relation("ProjectOpsManager", fields: [operationalManagerId], references: [id])
+  marketingManagerId    String?
+  marketingManager      Employee?       @relation("ProjectMarketingManager", fields: [marketingManagerId], references: [id])
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  assignments  ProjectAssignment[]
+  checklistItems ChecklistItem[]
+  kpiDefinitions KpiDefinition[]
+  tasks        Task[]
+  customers    Customer[]
+  subscriptions Subscription[]
+  activities   ActivityLog[]
+}
+
+model ProjectAssignment {
+  id           String    @id @default(cuid())
+  employeeId   String
+  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  projectId    String
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  position     String
+  responsibilities String?
+  startDate    DateTime  @default(now())
+  endDate      DateTime?
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+
+  completions  ChecklistCompletion[]
+
+  @@unique([employeeId, projectId, position])
+  @@index([projectId])
+}
+
+// ---------- Daily checklists ----------
+
+model ChecklistItem {
+  id               String              @id @default(cuid())
+  projectId        String
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  position         String
+  title            String
+  description      String?
+  instructions     String?
+  priority         Priority            @default(MEDIUM)
+  dueTime          String?             // "HH:mm"
+  recurrence       ChecklistRecurrence @default(EVERY_WORKDAY)
+  weekdays         String?             // "1,3,5" (1=Mon..7=Sun) when SELECTED_WEEKDAYS
+  requiresEvidence Boolean             @default(false)
+  active           Boolean             @default(true)
+  assigneeId       String?             // optional: a specific employee instead of the whole position
+  assignee         Employee?           @relation("ChecklistAssignee", fields: [assigneeId], references: [id])
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  completions ChecklistCompletion[]
+
+  @@index([projectId, position])
+}
+
+model ChecklistCompletion {
+  id              String          @id @default(cuid())
+  checklistItemId String
+  checklistItem   ChecklistItem   @relation(fields: [checklistItemId], references: [id], onDelete: Cascade)
+  employeeId      String
+  employee        Employee        @relation(fields: [employeeId], references: [id])
+  assignmentId    String?
+  assignment      ProjectAssignment? @relation(fields: [assignmentId], references: [id])
+  date            DateTime        @db.Date
+  status          ChecklistStatus @default(PENDING)
+  notes           String?
+  missedReason    String?
+  completedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  evidence Evidence[]
+
+  @@unique([checklistItemId, employeeId, date])
+  @@index([employeeId, date])
+}
+
+// ---------- KPIs ----------
+
+model KpiDefinition {
+  id               String          @id @default(cuid())
+  projectId        String
+  project          Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  position         String?
+  name             String
+  description      String?
+  measurementType  MeasurementType @default(COUNT)
+  unit             String?
+  target           Float
+  period           KpiPeriod       @default(WEEKLY)
+  aggregation      KpiAggregation  @default(SUM)
+  weight           Float           @default(1)
+  maxContribution  Float           @default(150) // cap on achievement % so one KPI can't distort the score
+  requiresEvidence Boolean         @default(false)
+  requiresApproval Boolean         @default(true)
+  assigneeId       String?
+  assignee         Employee?       @relation("KpiAssignee", fields: [assigneeId], references: [id])
+  startDate        DateTime        @default(now())
+  endDate          DateTime?
+  active           Boolean         @default(true)
+  createdById      String?
+  createdBy        Employee?       @relation("KpiCreator", fields: [createdById], references: [id])
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  submissions KpiSubmission[]
+
+  @@index([projectId])
+}
+
+model KpiSubmission {
+  id            String           @id @default(cuid())
+  kpiId         String
+  kpi           KpiDefinition    @relation(fields: [kpiId], references: [id], onDelete: Cascade)
+  employeeId    String
+  employee      Employee         @relation(fields: [employeeId], references: [id])
+  periodStart   DateTime         @db.Date
+  periodEnd     DateTime         @db.Date
+  value         Float
+  approvedValue Float?
+  notes         String?
+  status        SubmissionStatus @default(SUBMITTED)
+  reviewedById  String?
+  reviewedBy    Employee?        @relation("KpiReviewer", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  reviewNote    String?
+  submittedAt   DateTime         @default(now())
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  evidence Evidence[]
+
+  @@index([employeeId, periodStart])
+  @@index([kpiId])
+}
+
+// ---------- Files ----------
+
+model Evidence {
+  id           String   @id @default(cuid())
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  storagePath  String
+  uploadedById String
+  uploadedBy   Employee @relation(fields: [uploadedById], references: [id])
+  uploadedAt   DateTime @default(now())
+  submissionId String?
+  submission   KpiSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  completionId String?
+  completion   ChecklistCompletion? @relation(fields: [completionId], references: [id], onDelete: Cascade)
+  taskId       String?
+  task         Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+// ---------- Attendance & leave (company-wide, not per project) ----------
+
+model AttendanceRecord {
+  id            String           @id @default(cuid())
+  employeeId    String
+  employee      Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date          DateTime         @db.Date
+  clockIn       DateTime?
+  clockOut      DateTime?
+  breakStartedAt DateTime?
+  breakMinutes  Int              @default(0)
+  status        AttendanceStatus @default(PRESENT)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  corrections AttendanceCorrection[]
+
+  @@unique([employeeId, date])
+}
+
+model AttendanceCorrection {
+  id          String           @id @default(cuid())
+  recordId    String
+  record      AttendanceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  changedById String
+  reason      String
+  before      Json
+  after       Json
+  createdAt   DateTime         @default(now())
+}
+
+model LeaveRequest {
+  id           String      @id @default(cuid())
+  employeeId   String
+  employee     Employee    @relation("LeaveRequester", fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType    String      // ANNUAL, SICK, EMERGENCY, UNPAID or a custom category
+  startDate    DateTime    @db.Date
+  endDate      DateTime    @db.Date
+  reason       String?
+  status       LeaveStatus @default(PENDING)
+  decidedById  String?
+  decidedBy    Employee?   @relation("LeaveDecider", fields: [decidedById], references: [id])
+  decisionNote String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+// ---------- Tasks ----------
+
+model Task {
+  id          String     @id @default(cuid())
+  projectId   String
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  priority    Priority   @default(MEDIUM)
+  status      TaskStatus @default(NOT_STARTED)
+  position    String?
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdById String
+  createdBy   Employee   @relation("TaskCreator", fields: [createdById], references: [id])
+  assigneeId  String?
+  assignee    Employee?  @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  parentId    String?
+  parent      Task?      @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks    Task[]     @relation("Subtasks")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  comments TaskComment[]
+  evidence Evidence[]
+
+  @@index([projectId, status])
+  @@index([assigneeId])
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    Employee @relation(fields: [authorId], references: [id])
+  body      String
+  // true when written by someone who manages the project (admin / project manager)
+  management Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// ---------- Customers & subscriptions ----------
+
+model Customer {
+  id             String         @id @default(cuid())
+  projectId      String
+  project        Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name           String
+  businessName   String?
+  contactPerson  String?
+  phone          String?
+  email          String?
+  location       String?
+  source         String?
+  status         CustomerStatus @default(LEAD)
+  salesRepId     String?
+  salesRep       Employee?      @relation("CustomerSalesRep", fields: [salesRepId], references: [id])
+  supportRepId   String?
+  supportRep     Employee?      @relation("CustomerSupportRep", fields: [supportRepId], references: [id])
+  implementerId  String?
+  implementer    Employee?      @relation("CustomerImplementer", fields: [implementerId], references: [id])
+  registeredAt   DateTime       @default(now())
+  notes          String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  interactions  CustomerInteraction[]
+  subscriptions Subscription[]
+
+  @@index([projectId, status])
+}
+
+model CustomerInteraction {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     Employee  @relation(fields: [authorId], references: [id])
+  type       String    // CALL, EMAIL, MEETING, VISIT, TRAINING, SUPPORT, NOTE
+  summary    String
+  occurredAt DateTime  @default(now())
+  followUpAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  customerId       String
+  customer         Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  projectId        String
+  project          Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  plan             String
+  billingFrequency BillingFrequency   @default(MONTHLY)
+  amountCents      Int
+  currency         String             @default("USD")
+  startDate        DateTime           @db.Date
+  endDate          DateTime?          @db.Date
+  renewalDate      DateTime?          @db.Date
+  status           SubscriptionStatus @default(ACTIVE)
+  paymentStatus    PaymentStatus      @default(UNPAID)
+  accountManagerId String?
+  accountManager   Employee?          @relation("SubscriptionAccountManager", fields: [accountManagerId], references: [id])
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([projectId, status])
+}
+
+// ---------- Notifications, activity & audit ----------
+
+model Notification {
+  id          String    @id @default(cuid())
+  recipientId String
+  recipient   Employee  @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  title       String
+  body        String?
+  link        String?
+  type        String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([recipientId, readAt])
+}
+
+// Unified activity history AND audit trail (before/after values for changes).
+model ActivityLog {
+  id          String    @id @default(cuid())
+  actorId     String?
+  actor       Employee? @relation("ActivityActor", fields: [actorId], references: [id])
+  subjectId   String?
+  subject     Employee? @relation("ActivitySubject", fields: [subjectId], references: [id])
+  projectId   String?
+  project     Project?  @relation(fields: [projectId], references: [id])
+  type        String    // e.g. CHECKLIST_COMPLETED, KPI_SUBMITTED, CLOCK_IN, AUDIT_UPDATE
+  summary     String
+  entityType  String?
+  entityId    String?
+  before      Json?
+  after       Json?
+  createdAt   DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([projectId, createdAt])
+  @@index([subjectId, createdAt])
+}
+
+// Key/value company configuration (working hours, holidays, KPI cap, ...)
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+// ---------- Finance: payroll, payments and costs ----------
+
+enum PaymentKind {
+  SUBSCRIPTION
+  SALE
+  OTHER_INCOME
+}
+
+// One payroll line per employee per month. Amounts are in minor units (cents).
+model PayrollEntry {
+  id              String   @id @default(cuid())
+  employeeId      String
+  month           DateTime @db.Date // first day of the month
+  baseCents       Int
+  allowancesCents Int      @default(0)
+  deductionsCents Int      @default(0)
+  netCents        Int
+  currency        String   @default("ETB")
+  paidOn          DateTime? @db.Date
+  note            String?
+  recordedById    String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([employeeId, month])
+  @@index([month])
+}
+
+// Money received from a customer: a subscription payment, a sale, or other income.
+model PaymentRecord {
+  id             String      @id @default(cuid())
+  kind           PaymentKind @default(SUBSCRIPTION)
+  projectId      String?
+  customerId     String?
+  customerName   String?
+  subscriptionId String?
+  description    String
+  amountCents    Int
+  currency       String      @default("ETB")
+  paidOn         DateTime    @db.Date
+  method         String?
+  reference      String?
+  recordedById   String
+  createdAt      DateTime    @default(now())
+
+  @@index([paidOn])
+  @@index([projectId])
+}
+
+// Operating costs other than payroll (rent, tools, ads, and so on).
+model CostEntry {
+  id           String   @id @default(cuid())
+  projectId    String?
+  category     String
+  description  String
+  amountCents  Int
+  currency     String   @default("ETB")
+  incurredOn   DateTime @db.Date
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  @@index([incurredOn])
+  @@index([projectId])
+}
+
+// ---------- Permissions by company role and by position ----------
+
+// subjectType is ROLE (a company role such as EMPLOYEE) or POSITION (a job position name).
+model RolePermission {
+  id          String   @id @default(cuid())
+  subjectType String
+  subject     String
+  permission  String
+  createdAt   DateTime @default(now())
+
+  @@unique([subjectType, subject, permission])
+}
