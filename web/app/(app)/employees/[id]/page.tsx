@@ -8,7 +8,6 @@ import { usePermissions } from '@/lib/permissions';
 import { useData, clean, formValues } from '@/lib/useData';
 import { fmtDateTime, label } from '@/lib/format';
 import { Alert, Avatar, Button, Card, EmptyState, Field, Loading, PageHeader, StatusBadge, errMsg, useToast } from '@/components/ui';
-import { ChecklistMatrix } from '@/components/ChecklistMatrix';
 
 export default function EmployeeProfilePage() {
   const { id } = useParams<{ id: string }>();
@@ -120,7 +119,7 @@ export default function EmployeeProfilePage() {
           ) : (
             <div className="stack" style={{ gap: 14 }}>
               <div className="row">
-                <Avatar name={p.fullName} />
+                <Avatar name={p.fullName} size="lg" />
                 <div>
                   <div style={{ fontWeight: 600 }}>{p.fullName}</div>
                   <div className="caption">{p.email}</div>
@@ -184,24 +183,6 @@ export default function EmployeeProfilePage() {
           )}
         </Card>
       </div>
-
-      <div style={{ marginTop: 16 }}>
-        <Card title="Checklist matrix">
-          <ChecklistMatrix
-            employeeId={p.id}
-            projects={uniqueProjects(p.assignments ?? [])}
-            canEdit={isSelf || canEditAll || p.manager?.id === user.id}
-          />
-        </Card>
-      </div>
     </>
   );
-}
-
-function uniqueProjects(assignments: any[]): { id: string; name: string }[] {
-  const seen = new Map<string, { id: string; name: string }>();
-  for (const a of assignments) {
-    if (a.project?.id && !seen.has(a.project.id)) seen.set(a.project.id, { id: a.project.id, name: a.project.name });
-  }
-  return [...seen.values()];
 }

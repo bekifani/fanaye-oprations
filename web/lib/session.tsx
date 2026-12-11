@@ -1,9 +1,9 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, getToken, setToken } from './api';
+import { api, getRefreshToken, getToken, setTokens } from './api';
 
-export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'OPERATIONS_MANAGER' | 'HR_MANAGER' | 'MARKETING_MANAGER' | 'EMPLOYEE';
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'OPERATIONS_MANAGER' | 'HR_MANAGER' | 'MARKETING_MANAGER' | 'TECH_LEAD' | 'STRATEGY_CUSTOMER_RELATIONS' | 'SOCIAL_MEDIA_MANAGER' | 'EMPLOYEE';
 
 export interface SessionUser {
   id: string;
@@ -24,6 +24,9 @@ export const ROLE_LABEL: Record<Role, string> = {
   OPERATIONS_MANAGER: 'Operations manager',
   HR_MANAGER: 'HR manager',
   MARKETING_MANAGER: 'Marketing manager',
+  TECH_LEAD: 'Tech lead',
+  STRATEGY_CUSTOMER_RELATIONS: 'Strategy & customer relations',
+  SOCIAL_MEDIA_MANAGER: 'Social media manager',
   EMPLOYEE: 'Employee',
 };
 
@@ -42,7 +45,7 @@ export interface ProjectSummary {
 interface AuthState {
   user: SessionUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, remember?: boolean) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
 }
@@ -62,7 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       setUser(await api<SessionUser>('/auth/me'));
     } catch {
-      setToken(null);
+      setTokens(null, null);
       setUser(null);
     } finally {
       setLoading(false);
@@ -76,14 +79,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('ops:unauthorized', onUnauthorized);
   }, [refresh]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const r = await api<{ token: string; user: SessionUser }>('/auth/login', { method: 'POST', body: { email, password } });
-    setToken(r.token);
+  const login = useCallback(async (email: string, password: string, remember = true) => {
+    const r = await api<{ accessToken: string; refreshToken: string; user: SessionUser }>('/auth/login', {
+      method: 'POST',
+      body: { email, password, remember },
+    });
+    setTokens(r.accessToken, r.refreshToken);
     setUser(r.user);
   }, []);
 
   const logout = useCallback(() => {
-    setToken(null);
+    const refreshToken = getRefreshToken();
+    // End the session on the server too, but never block the UI on it.
+    api('/auth/logout', { method: 'POST', body: { refreshToken } }).catch(() => undefined);
+    setTokens(null, null);
     setUser(null);
   }, []);
 

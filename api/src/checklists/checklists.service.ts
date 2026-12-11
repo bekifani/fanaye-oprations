@@ -3,8 +3,13 @@ import { AccessService } from '../common/access.service';
 import { ActivityService } from '../common/activity.service';
 import { AuthUser } from '../common/decorators';
 import { SettingsService, CompanySettings } from '../common/settings.service';
-import { addDays, dateOnly, dayKey, daysBetween, isValidKey, localMinutes, parseHHMM, todayKey, weekdayIso } from '../common/time';
+import { addDays, dateOnly, dayKey, daysBetween, isValidKey, localMinutes, minutesBetween, parseHHMM, todayKey, weekdayIso } from '../common/time';
 import { PrismaService } from '../prisma/prisma.service';
+
+/** Daily items reset at midnight; weekly items reset Monday midnight and stay visible all week. */
+export function cadenceOf(recurrence: string): 'daily' | 'weekly' {
+  return recurrence === 'WEEKLY' ? 'weekly' : 'daily';
+}
 
 /** Does a recurring checklist item apply on this date? */
 export function matchesRecurrence(item: { recurrence: string; weekdays?: string | null }, dateKey: string, s: CompanySettings): boolean {
@@ -17,8 +22,8 @@ export function matchesRecurrence(item: { recurrence: string; weekdays?: string 
     case 'SELECTED_WEEKDAYS':
       return (item.weekdays || '').split(',').map(Number).includes(wd);
     case 'WEEKLY':
-      // weekdays holds a single ISO weekday (1-7); defaults to Monday
-      return Number(item.weekdays || 1) === wd;
+      // Weekly items are due every day of their week (Monday-start) and reset each Monday at midnight.
+      return true;
     case 'MONTHLY':
       // weekdays holds the day of month (1-31); defaults to the 1st
       return Number(item.weekdays || 1) === Number(dateKey.slice(8, 10));
@@ -175,28 +180,44 @@ export class ChecklistsService {
       },
       orderBy: [{ dueTime: 'asc' }, { title: 'asc' }],
     });
+    // Weekly items reset every Monday, so they show this week's state. Daily items are per day.
+    const weekStart = addDays(dateKey, -(weekdayIso(dateKey) - 1));
+    const rangeStart = weekStart < dateKey ? weekStart : dateKey;
     const completions = await this.prisma.checklistCompletion.findMany({
-      where: { employeeId, date: dateOnly(dateKey), checklistItemId: { in: items.map((i) => i.id) } },
+      where: { employeeId, date: { gte: dateOnly(rangeStart), lte: dateOnly(dateKey) }, checklistItemId: { in: items.map((i) => i.id) } },
+      orderBy: { date: 'asc' },
       include: { evidence: { select: { id: true, fileName: true, mimeType: true, sizeBytes: true } } },
     });
-    const byItem = new Map(completions.map((c) => [c.checklistItemId, c]));
+    const byItem = new Map<string, any>();
+    let weekDone = 0;
+    let weekTotal = 0;
+    for (const c of completions) {
+      byItem.set(c.checklistItemId, c); // latest record in the range wins
+      const item = items.find((i) => i.id === c.checklistItemId);
+      if (item && item.recurrence === 'WEEKLY') {
+        weekTotal++;
+        if (c.status === 'COMPLETED') weekDone++;
+      }
+    }
     const nowMin = localMinutes(new Date(), s.timezoneOffsetMinutes);
 
     const rows: any[] = [];
     for (const item of items) {
       const completion = byItem.get(item.id) ?? null;
       if (!completion && !matchesRecurrence(item, dateKey, s)) continue;
-      const status = completion?.status ?? (dateKey < today ? 'MISSED' : 'PENDING');
+      const cadence = cadenceOf(item.recurrence);
+      const status = completion?.status ?? (cadence === 'daily' && dateKey < today ? 'MISSED' : 'PENDING');
       const due = item.dueTime ? parseHHMM(item.dueTime) : null;
       const open = status !== 'COMPLETED' && status !== 'NOT_APPLICABLE';
       const overdue = open && (dateKey < today || (dateKey === today && due !== null && nowMin > due));
-      rows.push({ item, completion, status, overdue });
+      rows.push({ item, completion, status, overdue, cadence });
     }
 
     const completed = rows.filter((r) => r.status === 'COMPLETED').length;
     const applicable = rows.filter((r) => r.status !== 'NOT_APPLICABLE').length;
     return {
       date: dateKey,
+      weekStart,
       rows,
       summary: {
         total: rows.length,
@@ -205,8 +226,78 @@ export class ChecklistsService {
         missed: rows.filter((r) => r.status === 'MISSED').length,
         overdue: rows.filter((r) => r.overdue).length,
         progress: applicable ? Math.round((completed / applicable) * 100) : 0,
+        weeklyDone: weekDone,
+        weeklyTotal: weekTotal,
       },
     };
+  }
+
+  /**
+   * Midnight sweep for an employee: unfinished daily items for the day that just ended are recorded
+   * as MISSED, and every completed daily item is closed so tomorrow starts fresh (done → to-do).
+   * Weekly items are untouched until Monday, when the previous week is closed the same way.
+   * History is never deleted: each day/week keeps its own record.
+   */
+  async resetChecklist(employeeId: string, opts: { day: string; weekly?: boolean }) {
+    const s = await this.settings.get();
+    const assignments = await this.prisma.projectAssignment.findMany({
+      where: { employeeId, active: true },
+      select: { id: true, projectId: true, position: true },
+    });
+    if (!assignments.length) return { markedMissed: 0, closed: 0 };
+
+    const items = await this.prisma.checklistItem.findMany({
+      where: {
+        active: true,
+        OR: assignments.map((a) => ({ projectId: a.projectId, position: a.position })),
+      },
+      select: { id: true, projectId: true, position: true, title: true, recurrence: true, weekdays: true },
+    });
+
+    const existing = await this.prisma.checklistCompletion.findMany({
+      where: { employeeId, checklistItemId: { in: items.map((i) => i.id) }, date: dateOnly(opts.day) },
+      select: { checklistItemId: true, status: true },
+    });
+    const byItem = new Map(existing.map((c) => [c.checklistItemId, c.status]));
+
+    const rows: any[] = [];
+    for (const item of items) {
+      const cadence = cadenceOf(item.recurrence);
+      if (opts.weekly ? cadence !== 'weekly' : cadence === 'weekly') continue;
+      if (!matchesRecurrence(item, opts.day, s)) continue;
+      const status = byItem.get(item.id);
+      const assignment = assignments.find((a) => a.projectId === item.projectId && a.position === item.position);
+      if (!status) {
+        rows.push({ checklistItemId: item.id, employeeId, date: dateOnly(opts.day), status: 'MISSED', missedReason: 'Not completed before the reset', assignmentId: assignment?.id ?? null });
+      } else if (['PENDING', 'IN_PROGRESS', 'BLOCKED'].includes(status)) {
+        rows.push({ checklistItemId: item.id, employeeId, date: dateOnly(opts.day), status: 'MISSED', missedReason: 'Still open at the reset', assignmentId: assignment?.id ?? null });
+      }
+    }
+    if (rows.length) await this.prisma.checklistCompletion.createMany({ data: rows, skipDuplicates: true });
+    return { markedMissed: rows.length, closed: existing.filter((c) => c.status === 'COMPLETED').length };
+  }
+
+  /** Runs the midnight reset for every active employee (daily every night, weekly on Mondays). */
+  async resetAllChecklists(opts: { day: string; weekly?: boolean }) {
+    const employees = await this.prisma.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+    let markedMissed = 0;
+    let closed = 0;
+    for (const e of employees) {
+      const r = await this.resetChecklist(e.id, opts);
+      markedMissed += r.markedMissed;
+      closed += r.closed;
+    }
+    return { employees: employees.length, markedMissed, closed };
+  }
+
+  /** Company roles may run the reset manually. */
+  hasCompanyView(user: AuthUser): boolean {
+    return this.access.hasCompanyView(user);
+  }
+
+  /** Company settings (timezone etc.), read-only. */
+  async companySettings(): Promise<CompanySettings> {
+    return this.settings.get();
   }
 
   async myDay(user: AuthUser, projectId: string, date?: string, employeeId?: string) {
@@ -305,8 +396,8 @@ export class ChecklistsService {
     if (target !== user.sub) {
       const emp = await this.prisma.employee.findUnique({ where: { id: target }, select: { managerId: true } });
       if (!emp) throw new NotFoundException('Employee not found');
-      // The employee's own manager, project managers and company roles may view the matrix.
-      if (!this.access.hasCompanyView(user) && emp.managerId !== user.sub) {
+      // The employee's own manager, project managers, company roles and the HR directory may view the matrix.
+      if (!this.access.hasCompanyView(user) && emp.managerId !== user.sub && !user.perms.has('page.employees')) {
         await this.access.assertManage(user, q.projectId);
       }
     } else {

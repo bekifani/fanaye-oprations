@@ -8,7 +8,7 @@ import { usePermissions } from '@/lib/permissions';
 import { useData, clean, formValues } from '@/lib/useData';
 import { fmtDateTime, label } from '@/lib/format';
 import { WeekdayPicker, scheduleText } from '@/components/WeekdayPicker';
-import { Alert, Badge, Button, Card, EmptyState, Field, Loading, Modal, PageHeader, StatusBadge, Table, Tabs, errMsg, useToast } from '@/components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Loading, Modal, PageHeader, StatusBadge, Table, Tabs, UserCell, errMsg, useToast } from '@/components/ui';
 
 type Tab = 'overview' | 'team' | 'checklist' | 'kpis' | 'settings';
 const KPI_PERIODS = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY'];
@@ -178,7 +178,7 @@ export default function ProjectPage() {
             rows={team.data ?? []}
             empty={<EmptyState title="No team members" body="Add people and their positions in this project." />}
             columns={[
-              { key: 'name', header: 'Member', render: (a: any) => <span style={{ fontWeight: 550 }}>{a.employee?.fullName}</span> },
+              { key: 'name', header: 'Member', render: (a: any) => <UserCell name={a.employee?.fullName} /> },
               { key: 'position', header: 'Position', render: (a: any) => a.position },
               { key: 'resp', header: 'Responsibilities', render: (a: any) => <span className="small muted">{a.responsibilities ?? '—'}</span> },
               {
@@ -270,7 +270,7 @@ export default function ProjectPage() {
                   { key: 'target', header: 'Target', render: (k: any) => `${k.target}${k.unit ? ` ${k.unit}` : ''}` },
                   { key: 'agg', header: 'Aggregation', render: (k: any) => label(k.aggregation) },
                   { key: 'weight', header: 'Weight', align: 'right', render: (k: any) => k.weight },
-                  { key: 'assignee', header: 'Person', render: (k: any) => k.assignee?.fullName ?? <span className="faint">Everyone in the position</span> },
+                  { key: 'assignee', header: 'Person', render: (k: any) => k.assignee?.fullName ? <UserCell name={k.assignee.fullName} size="xs" /> : <span className="faint">Everyone in the position</span> },
                 ]}
               />
             </Card>

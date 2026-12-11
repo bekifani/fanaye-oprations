@@ -1,5 +1,6 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 const TOKEN_KEY = 'ops_token';
+const REFRESH_KEY = 'ops_refresh';
 
 export class ApiError extends Error {
   status: number;
@@ -20,6 +21,51 @@ export function setToken(token: string | null) {
   else window.localStorage.removeItem(TOKEN_KEY);
 }
 
+export function getRefreshToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.localStorage.getItem(REFRESH_KEY);
+}
+
+export function setRefreshToken(token: string | null) {
+  if (typeof window === 'undefined') return;
+  if (token) window.localStorage.setItem(REFRESH_KEY, token);
+  else window.localStorage.removeItem(REFRESH_KEY);
+}
+
+export function setTokens(accessToken: string | null, refreshToken: string | null) {
+  setToken(accessToken);
+  setRefreshToken(refreshToken);
+}
+
+/** One shared refresh at a time, so parallel 401s do not each rotate the token. */
+let refreshing: Promise<boolean> | null = null;
+
+async function refreshAccessToken(): Promise<boolean> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return false;
+  if (!refreshing) {
+    refreshing = (async () => {
+      try {
+        const res = await fetch(API_URL + '/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken }),
+          credentials: 'include',
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        setTokens(data.accessToken, data.refreshToken);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        refreshing = null;
+      }
+    })();
+  }
+  return refreshing;
+}
+
 /** Builds a query string, skipping empty values. Returns '' when there are none. */
 export function qs(params: Record<string, string | number | boolean | undefined | null>): string {
   const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false);
@@ -33,7 +79,7 @@ interface RequestOptions {
   form?: FormData;
 }
 
-async function request(path: string, opts: RequestOptions): Promise<Response> {
+async function send(path: string, opts: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -45,15 +91,24 @@ async function request(path: string, opts: RequestOptions): Promise<Response> {
     body = JSON.stringify(opts.body);
   }
   const method = opts.method ?? (body ? 'POST' : 'GET');
-  let res: Response;
   try {
-    res = await fetch(API_URL + path, { method, headers, body, cache: 'no-store' });
+    return await fetch(API_URL + path, { method, headers, body, cache: 'no-store', credentials: 'include' });
   } catch {
     throw new ApiError('Cannot reach the server. Check that the API is running.', 0);
   }
-  if (res.status === 401 && !path.startsWith('/auth/login') && typeof window !== 'undefined') {
-    setToken(null);
-    window.dispatchEvent(new Event('ops:unauthorized'));
+}
+
+async function request(path: string, opts: RequestOptions): Promise<Response> {
+  let res = await send(path, opts);
+  // The access token lasts 15 minutes: refresh it silently and retry once.
+  const skipsRefresh = path.startsWith('/auth/login') || path.startsWith('/auth/refresh') || path.startsWith('/auth/logout');
+  if (res.status === 401 && !skipsRefresh && typeof window !== 'undefined') {
+    if (await refreshAccessToken()) {
+      res = await send(path, opts);
+    } else {
+      setTokens(null, null);
+      window.dispatchEvent(new Event('ops:unauthorized'));
+    }
   }
   if (!res.ok) {
     let message = res.statusText || 'Request failed';

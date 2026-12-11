@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { IsBoolean, IsEnum, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
 import { ChecklistRecurrence, Priority } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/decorators';
+import { addDays, todayKey, weekdayIso } from '../common/time';
 import { ChecklistsService } from './checklists.service';
 
 class ChecklistItemDto {
@@ -111,5 +112,17 @@ export class ChecklistsController {
     @Query('to') to: string,
   ) {
     return this.svc.compliance(user, projectId, from, to);
+  }
+
+  /** Company roles: run the midnight reset now (backfills or testing). */
+  @Post('reset')
+  async reset(@CurrentUser() user: AuthUser) {
+    if (!this.svc.hasCompanyView(user)) throw new ForbiddenException('Only company roles can run the reset');
+    const s = await this.svc.companySettings();
+    const today = todayKey(s.timezoneOffsetMinutes);
+    const yesterday = addDays(today, -1);
+    const daily = await this.svc.resetAllChecklists({ day: yesterday, weekly: false });
+    const weekly = weekdayIso(today) === 1 ? await this.svc.resetAllChecklists({ day: yesterday, weekly: true }) : null;
+    return { day: yesterday, daily, weekly };
   }
 }

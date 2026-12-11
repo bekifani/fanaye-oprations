@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
 import { JwtAuthGuard, PermissionGuard } from './common/guards';
 import { CommonModule } from './common/common.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -19,10 +20,12 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { ReportsModule } from './reports/reports.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { FinanceModule } from './finance/finance.module';
+import { NotesModule } from './notes/notes.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
     PrismaModule,
     CommonModule,
     AuthModule,
@@ -40,6 +43,7 @@ import { FinanceModule } from './finance/finance.module';
     ReportsModule,
     PermissionsModule,
     FinanceModule,
+    NotesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

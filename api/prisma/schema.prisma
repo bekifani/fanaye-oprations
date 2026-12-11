@@ -16,6 +16,9 @@ enum GlobalRole {
   OPERATIONS_MANAGER
   HR_MANAGER
   MARKETING_MANAGER
+  TECH_LEAD
+  STRATEGY_CUSTOMER_RELATIONS
+  SOCIAL_MEDIA_MANAGER
   EMPLOYEE
 }
 
@@ -187,6 +190,7 @@ model Employee {
   updatedAt      DateTime         @updatedAt
 
   assignments       ProjectAssignment[]
+  invites           Invite[]
   managedProjects   Project[]           @relation("ProjectManager")
   opsProjects       Project[]           @relation("ProjectOpsManager")
   mktProjects       Project[]           @relation("ProjectMarketingManager")
@@ -198,6 +202,11 @@ model Employee {
   leaveDecisions    LeaveRequest[]      @relation("LeaveDecider")
   assignedTasks     Task[]              @relation("TaskAssignee")
   createdTasks      Task[]              @relation("TaskCreator")
+  taskTemplatesAssigned TaskTemplate[]  @relation("TaskTemplateAssignee")
+  taskTemplatesCreated  TaskTemplate[]  @relation("TaskTemplateCreator")
+  noteFolders       NoteFolder[]
+  notes             Note[]
+  refreshSessions   RefreshSession[]
   taskComments      TaskComment[]
   customersSales    Customer[]          @relation("CustomerSalesRep")
   customersSupport  Customer[]          @relation("CustomerSupportRep")
@@ -211,6 +220,26 @@ model Employee {
   kpiAssignedTo     KpiDefinition[]    @relation("KpiAssignee")
   checklistItemsAssigned ChecklistItem[] @relation("ChecklistAssignee")
   evidence          Evidence[]
+  invitesCreated    Invite[]           @relation("InviteCreator")
+}
+
+// A one-time link that lets an invited person set their password and join.
+model Invite {
+  id         String    @id @default(cuid())
+  token      String    @unique
+  email      String
+  fullName   String
+  role       GlobalRole @default(EMPLOYEE)
+  jobTitle   String?
+  employeeId String
+  employee   Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy  Employee  @relation("InviteCreator", fields: [createdById], references: [id])
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email])
 }
 
 // ---------- Projects & positions ----------
@@ -239,9 +268,11 @@ model Project {
   checklistItems ChecklistItem[]
   kpiDefinitions KpiDefinition[]
   tasks        Task[]
+  taskTemplates TaskTemplate[]
   customers    Customer[]
   subscriptions Subscription[]
   activities   ActivityLog[]
+  notes        Note[]
 }
 
 model ProjectAssignment {
@@ -456,14 +487,43 @@ model Task {
   parentId    String?
   parent      Task?      @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
   subtasks    Task[]     @relation("Subtasks")
+  templateId     String?
+  template       TaskTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  occurrenceDate DateTime?    @db.Date
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
   comments TaskComment[]
   evidence Evidence[]
 
+  @@unique([templateId, occurrenceDate])
   @@index([projectId, status])
   @@index([assigneeId])
+}
+
+// A recurring task definition. A new Task instance is generated at midnight for each due day;
+// past instances are kept as-is for tracking.
+model TaskTemplate {
+  id          String     @id @default(cuid())
+  projectId   String
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  priority    Priority   @default(MEDIUM)
+  position    String?
+  assigneeId  String?
+  assignee    Employee?  @relation("TaskTemplateAssignee", fields: [assigneeId], references: [id])
+  createdById String
+  createdBy   Employee   @relation("TaskTemplateCreator", fields: [createdById], references: [id])
+  recurrence  ChecklistRecurrence @default(EVERY_WORKDAY)
+  weekdays    String?
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  tasks Task[]
+
+  @@index([projectId, active])
 }
 
 model TaskComment {
@@ -666,4 +726,57 @@ model RolePermission {
   createdAt   DateTime @default(now())
 
   @@unique([subjectType, subject, permission])
+}
+
+// ---------- Personal workspace notes ----------
+
+model NoteFolder {
+  id        String   @id @default(cuid())
+  name      String
+  color     String?
+  ownerId   String
+  owner     Employee @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  notes Note[]
+
+  @@unique([ownerId, name])
+}
+
+// A personal note. content holds the BlockNote document. Sharing grants read access only.
+model Note {
+  id        String      @id @default(cuid())
+  title     String      @default("")
+  content   Json?
+  pinned    Boolean     @default(false)
+  shared    Boolean     @default(false)
+  ownerId   String
+  owner     Employee    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  folderId  String?
+  folder    NoteFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  projectId String?
+  project   Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([ownerId, folderId])
+  @@index([ownerId, updatedAt])
+}
+
+// One row per signed-in device/session. Only a hash of the refresh token is stored.
+// Rotating the token replaces the row; reuse of an old token revokes the whole session.
+model RefreshSession {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  userAgent   String?
+  ip          String?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime  @default(now())
+
+  @@index([employeeId])
+  @@index([expiresAt])
 }

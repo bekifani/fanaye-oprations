@@ -8,7 +8,7 @@ import { useData, clean, formValues } from '@/lib/useData';
 import { isoDate, query, autoGrid } from '@/lib/query';
 import { fmtDateTime, fmtPct, label } from '@/lib/format';
 import { AttachEvidence, EvidenceList, EvidenceSection } from '@/components/evidence';
-import { Alert, Badge, Button, Card, EmptyState, Field, Loading, Metric, Modal, PageHeader, Progress, StatusBadge, Table, Tabs, achievementTone, errMsg, useToast } from '@/components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Loading, Metric, Modal, PageHeader, Progress, StatusBadge, Table, Tabs, UserCell, achievementTone, errMsg, useToast } from '@/components/ui';
 
 type Tab = 'mine' | 'team';
 const EDITABLE = ['DRAFT', 'REJECTED', 'REVISION_REQUESTED'];
@@ -208,7 +208,7 @@ export default function KpisPage() {
               rows={Array.isArray(team.data) ? team.data : team.data?.rows ?? []}
               empty={<EmptyState title="No team data" />}
               columns={[
-                { key: 'name', header: 'Employee', render: (r: any) => <span style={{ fontWeight: 550 }}>{r.employee?.fullName ?? r.fullName}</span> },
+                { key: 'name', header: 'Employee', render: (r: any) => <UserCell name={r.employee?.fullName ?? r.fullName} /> },
                 { key: 'pos', header: 'Position', render: (r: any) => r.position ?? '—' },
                 { key: 'weighted', header: 'Weighted', align: 'right', render: (r: any) => fmtPct(r.weighted ?? null) },
                 { key: 'pending', header: 'Pending reports', align: 'right', render: (r: any) => r.pendingCount ?? (r.items ?? []).reduce((s: number, i: any) => s + (i.pendingCount ?? 0), 0) },

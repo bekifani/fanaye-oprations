@@ -7,7 +7,7 @@ import { usePermissions } from '@/lib/permissions';
 import { useData, clean, formValues } from '@/lib/useData';
 import { fmtDateTime, label } from '@/lib/format';
 import { autoGrid } from '@/lib/query';
-import { Alert, Button, Card, EmptyState, Field, Loading, Metric, PageHeader, StatusBadge, Table, Tabs, errMsg, useToast } from '@/components/ui';
+import { Alert, Button, Card, EmptyState, Field, Loading, Metric, PageHeader, StatusBadge, Table, Tabs, UserCell, errMsg, useToast } from '@/components/ui';
 
 type Tab = 'mine' | 'decide';
 const LEAVE_TYPES = ['ANNUAL', 'SICK', 'EMERGENCY', 'UNPAID', 'OTHER'];
@@ -156,7 +156,7 @@ function LeaveTable({
       rows={rows}
       empty={<EmptyState title="No leave requests" />}
       columns={[
-        ...(showEmployee ? [{ key: 'emp', header: 'Employee', render: (r: any) => <span style={{ fontWeight: 550 }}>{r.employee?.fullName}</span> }] : []),
+        ...(showEmployee ? [{ key: 'emp', header: 'Employee', render: (r: any) => <UserCell name={r.employee?.fullName} /> }] : []),
         { key: 'type', header: 'Type', render: (r: any) => label(r.leaveType) },
         { key: 'dates', header: 'Dates', render: (r: any) => `${fmtDateTime(r.startDate)} → ${fmtDateTime(r.endDate)}` },
         { key: 'reason', header: 'Reason', render: (r: any) => <span className="small muted">{r.reason ?? '—'}</span> },

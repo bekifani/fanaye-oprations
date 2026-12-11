@@ -7,7 +7,7 @@ import { useData } from '@/lib/useData';
 import { query } from '@/lib/query';
 import { fmtDateTime } from '@/lib/format';
 import { EvidenceList } from '@/components/evidence';
-import { Alert, Button, EmptyState, Field, Loading, Modal, PageHeader, StatusBadge, Table, Tabs, errMsg, useToast } from '@/components/ui';
+import { Alert, Button, EmptyState, Field, Loading, Modal, PageHeader, StatusBadge, Table, Tabs, UserCell, errMsg, useToast } from '@/components/ui';
 
 type Tab = 'queue' | 'decided';
 type Decision = 'START_REVIEW' | 'APPROVE' | 'REJECT' | 'REQUEST_REVISION';
@@ -74,10 +74,10 @@ export default function ApprovalsPage() {
                 key: 'emp',
                 header: 'Submitted by',
                 render: (s: any) => (
-                  <div>
-                    <div style={{ fontWeight: 550 }}>{s.employee?.fullName ?? '—'}</div>
-                    <div className="caption">{s.submittedAt ? fmtDateTime(s.submittedAt) : 'Not yet submitted'}</div>
-                  </div>
+                  <UserCell
+                    name={s.employee?.fullName}
+                    subtitle={s.submittedAt ? fmtDateTime(s.submittedAt) : 'Not yet submitted'}
+                  />
                 ),
               },
               {

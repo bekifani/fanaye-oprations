@@ -44,6 +44,7 @@ export class TasksService {
         project: { select: { id: true, name: true, color: true } },
         assignee: { select: { id: true, fullName: true } },
         createdBy: { select: { id: true, fullName: true } },
+        template: { select: { id: true, recurrence: true } },
         _count: { select: { subtasks: true, comments: true } },
       },
     });
@@ -96,7 +97,7 @@ export class TasksService {
       await this.activity.notify([task.assigneeId], {
         title: 'New task assigned',
         body: task.title,
-        link: `/tasks/${task.id}`,
+        link: `/tasks?task=${task.id}`,
         type: 'TASK_ASSIGNED',
       });
     }
@@ -161,7 +162,7 @@ export class TasksService {
       await this.activity.notify([after.assigneeId], {
         title: 'Task assigned to you',
         body: after.title,
-        link: `/tasks/${id}`,
+        link: `/tasks?task=${id}`,
         type: 'TASK_ASSIGNED',
       });
     }
@@ -182,7 +183,7 @@ export class TasksService {
     await this.activity.notify(notifyIds, {
       title: 'New comment on a task',
       body: `${task.title}: ${body.trim().slice(0, 120)}`,
-      link: `/tasks/${id}`,
+      link: `/tasks?task=${id}`,
       type: 'TASK_COMMENT',
     });
     return c;

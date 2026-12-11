@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Info, Loader2, X } from 'lucide-react';
 import { initials, label } from '../lib/format';
+import { projectLogoSrc } from './Logo';
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
@@ -54,7 +55,8 @@ export const STATUS_TONE: Record<string, Tone> = {
   IN_0_DAYS: 'danger', PROJECT_AT_RISK: 'danger',
   AT_RISK: 'danger', REJECTED: 'danger', BLOCKED: 'danger', MISSED: 'danger', ABSENT: 'danger', OVERDUE: 'danger',
   CHURNED: 'danger', SUSPENDED: 'danger', TERMINATED: 'danger', EXPIRED: 'danger', URGENT: 'danger', EXPIRING: 'warning',
-  SUPER_ADMIN: 'brand', ADMIN: 'brand', OPERATIONS_MANAGER: 'info', HR_MANAGER: 'info', MARKETING_MANAGER: 'info', EMPLOYEE: 'neutral',
+  SUPER_ADMIN: 'brand', ADMIN: 'brand', OPERATIONS_MANAGER: 'info', HR_MANAGER: 'info', MARKETING_MANAGER: 'info',
+  TECH_LEAD: 'info', STRATEGY_CUSTOMER_RELATIONS: 'info', SOCIAL_MEDIA_MANAGER: 'info', EMPLOYEE: 'neutral',
 };
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: React.ReactNode }) {
@@ -156,21 +158,93 @@ export function Alert({ tone = 'danger', children }: { tone?: 'danger' | 'info' 
   );
 }
 
-export function Loading({ rows = 4 }: { rows?: number }) {
+export function Loading({ rows: _rows = 4, label: text = 'Loading…' }: { rows?: number; label?: string }) {
   return (
-    <div className="stack" aria-busy="true" aria-label="Loading">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="skeleton" style={{ width: `${90 - i * 9}%` }} />
-      ))}
+    <div className="loader-wrap" role="status" aria-busy="true" aria-label={text}>
+      <div className="loader-orbit" aria-hidden>
+        <span className="loader-ring" />
+        <span className="loader-ring loader-ring-inner" />
+        <span className="loader-dot" />
+      </div>
+      <span className="loader-label">{text}</span>
     </div>
   );
 }
 
-export function Avatar({ name }: { name?: string | null }) {
-  return <span className="avatar" aria-hidden>{initials(name)}</span>;
+const AVATAR_SIZES = { xs: 24, sm: 28, md: 36, lg: 48 } as const;
+
+export function notionistAvatarUrl(seed: string): string {
+  return `https://api.dicebear.com/9.x/notionists/svg?seed=${encodeURIComponent(seed)}&backgroundColor=dfe8df,f1e6cc,f6f2ea`;
+}
+
+export function Avatar({
+  name,
+  seed,
+  size = 'md',
+}: {
+  name?: string | null;
+  seed?: string | null;
+  size?: keyof typeof AVATAR_SIZES;
+}) {
+  const [failed, setFailed] = useState(false);
+  const px = AVATAR_SIZES[size];
+  const resolvedSeed = (seed || name || 'user').trim();
+
+  if (failed || !resolvedSeed) {
+    return (
+      <span className={cx('avatar', `avatar-${size}`)} style={{ width: px, height: px }} aria-hidden>
+        {initials(name)}
+      </span>
+    );
+  }
+
+  return (
+    <span className={cx('avatar', `avatar-${size}`)} style={{ width: px, height: px }} aria-hidden>
+      <img
+        src={notionistAvatarUrl(resolvedSeed)}
+        alt={name ? `${name} avatar` : ''}
+        width={px}
+        height={px}
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  );
+}
+
+export function UserCell({
+  name,
+  seed,
+  subtitle,
+  size = 'sm',
+}: {
+  name?: string | null;
+  seed?: string | null;
+  subtitle?: string | null;
+  size?: keyof typeof AVATAR_SIZES;
+}) {
+  if (!name) return <span className="faint">—</span>;
+  return (
+    <span className="user-cell">
+      <Avatar name={name} seed={seed} size={size} />
+      <span>
+        <span style={{ fontWeight: 550, display: 'block', lineHeight: 1.25 }}>{name}</span>
+        {subtitle && <span className="caption">{subtitle}</span>}
+      </span>
+    </span>
+  );
 }
 
 export function ProjectLogo({ name, color }: { name: string; color?: string }) {
+  const src = projectLogoSrc(name);
+  if (src) {
+    return (
+      <span className="logo logo-img" aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" />
+      </span>
+    );
+  }
   return (
     <span className="logo" style={{ background: color || 'var(--brand)' }} aria-hidden>
       {initials(name)}

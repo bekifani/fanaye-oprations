@@ -8,7 +8,7 @@ import { usePermissions } from '@/lib/permissions';
 import { useData, clean, formValues } from '@/lib/useData';
 import { isoDate, query } from '@/lib/query';
 import { fmtDateTime, fmtMinutes, fmtPct, label } from '@/lib/format';
-import { Alert, Button, Card, EmptyState, Field, Loading, Metric, Modal, PageHeader, StatusBadge, Table, Tabs, errMsg, useToast } from '@/components/ui';
+import { Alert, Button, Card, EmptyState, Field, Loading, Metric, Modal, PageHeader, StatusBadge, Table, Tabs, UserCell, errMsg, useToast } from '@/components/ui';
 
 type Tab = 'mine' | 'team' | 'summary';
 
@@ -146,7 +146,7 @@ export default function AttendancePage() {
               rows={summary.data ?? []}
               empty={<EmptyState title="No data in this range" />}
               columns={[
-                { key: 'name', header: 'Employee', render: (r: any) => <span style={{ fontWeight: 550 }}>{r.employee.fullName}</span> },
+                { key: 'name', header: 'Employee', render: (r: any) => <UserCell name={r.employee.fullName} /> },
                 { key: 'pct', header: 'Attendance', render: (r: any) => fmtPct(r.attendancePct) },
                 { key: 'hours', header: 'Worked hours', align: 'right', render: (r: any) => r.workedHours },
                 { key: 'late', header: 'Late arrivals', align: 'right', render: (r: any) => r.lateArrivals },
@@ -207,7 +207,7 @@ function AttendanceTable({
       rows={rows}
       empty={<EmptyState title="No attendance records" />}
       columns={[
-        ...(showEmployee ? [{ key: 'emp', header: 'Employee', render: (r: any) => r.employee?.fullName ?? '—' }] : []),
+        ...(showEmployee ? [{ key: 'emp', header: 'Employee', render: (r: any) => <UserCell name={r.employee?.fullName} /> }] : []),
         { key: 'date', header: 'Date', render: (r: any) => fmtDateTime(r.date) },
         { key: 'in', header: 'In', render: (r: any) => (r.clockIn ? fmtDateTime(r.clockIn) : '—') },
         { key: 'out', header: 'Out', render: (r: any) => (r.clockOut ? fmtDateTime(r.clockOut) : '—') },

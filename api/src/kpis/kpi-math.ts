@@ -6,7 +6,8 @@ export type Aggregation = 'SUM' | 'AVERAGE' | 'LATEST';
 /**
  * Reporting window containing a date. Weeks run Monday to Sunday.
  * Returns inclusive date keys.
- */
+ */ 
+
 export function periodWindow(period: KpiPeriodType | string, dateKey: string): { start: string; end: string } {
   switch (period) {
     case 'DAILY':

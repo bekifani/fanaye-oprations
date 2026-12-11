@@ -1,35 +1,37 @@
 import React from 'react';
 
-/**
- * The Fanaye mark: a refined "F" monogram with a thin gold arc above it, like a rising horizon.
- * Default: forest face over a teal shadow. Use variant "light" on forest backgrounds.
- */
-export function LogoMark({ variant = 'default', className }: { variant?: 'default' | 'light'; className?: string }) {
-  const face = variant === 'light' ? '#fbf9f4' : '#0d3a2b';
-  const shadow = variant === 'light' ? '#5fb3b8' : '#318187';
-  const arc = '#c9a45c';
-  const letter = (
-    <>
-      <rect x="22" y="28" width="5.5" height="26" rx="1.5" />
-      <rect x="22" y="28" width="22" height="5.5" rx="1.5" />
-      <rect x="22" y="39" width="16" height="5" rx="1.5" />
-    </>
-  );
+/** The official Fanaye mark (image). `variant` is kept for API compatibility. */
+export function LogoMark({ className }: { variant?: 'default' | 'light'; className?: string }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 64 64"
-      className={className}
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M10 22 Q32 2 54 22" fill="none" stroke={arc} strokeWidth="2.4" strokeLinecap="round" />
-      <g transform="translate(2.5 2.5)" fill={shadow}>
-        {letter}
-      </g>
-      <g fill={face}>{letter}</g>
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/fanaye.png" alt="" className={className} aria-hidden="true" style={{ objectFit: 'contain' }} />
   );
+}
+
+/** Project logos, matched by name. Anything unmatched falls back to initials. */
+const PROJECT_LOGOS: Array<{ match: RegExp; src: string }> = [
+  { match: /fanaye/i, src: '/fanaye.png' },
+  { match: /restorch/i, src: '/Restorch.png' },
+  { match: /teftef/i, src: '/teftef.png' },
+  { match: /tena|meaza/i, src: '/tena-meaza.jpg' },
+];
+
+export function projectLogoSrc(name?: string): string | null {
+  if (!name) return null;
+  return PROJECT_LOGOS.find((l) => l.match.test(name))?.src ?? null;
+}
+
+/** A short emoji that describes what each project does. */
+const PROJECT_EMOJI: Array<{ match: RegExp; emoji: string }> = [
+  { match: /restorch/i, emoji: '🍽️' }, // restaurant management
+  { match: /teftef/i, emoji: '💼' }, // job board
+  { match: /tena|meaza/i, emoji: '🥬' }, // raw material supply for restaurants
+  { match: /fanaye/i, emoji: '🏢' },
+];
+
+export function projectEmoji(name?: string): string | null {
+  if (!name) return null;
+  return PROJECT_EMOJI.find((e) => e.match.test(name))?.emoji ?? null;
 }
 
 /** Full lockup: mark, Fanaye wordmark, and a product line. Use variant "light" on forest. */
@@ -51,22 +53,22 @@ export function Logo({
       <div>
         <div
           style={{
-            fontFamily: 'var(--font-fraunces), ui-serif, Georgia, serif',
+            fontFamily: 'var(--font-display), ui-sans-serif, system-ui, sans-serif',
+            fontWeight: 500,
             fontSize: markH * 0.6,
             lineHeight: 1,
             color: wordColor,
-            letterSpacing: '0.01em',
+            letterSpacing: 'normal',
           }}
         >
           Fanaye
         </div>
         <div
           style={{
-            marginTop: 6,
-            fontSize: 9.5,
-            fontWeight: 600,
-            letterSpacing: '0.24em',
-            textTransform: 'uppercase',
+            marginTop: 5,
+            fontSize: 11,
+            fontWeight: 400,
+            letterSpacing: 'normal',
             color: subColor,
             lineHeight: 1,
           }}

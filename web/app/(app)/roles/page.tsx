@@ -15,6 +15,9 @@ const ROLE_LABEL: Record<string, string> = {
   OPERATIONS_MANAGER: 'Operations manager',
   HR_MANAGER: 'HR manager',
   MARKETING_MANAGER: 'Marketing manager',
+  TECH_LEAD: 'Tech lead',
+  STRATEGY_CUSTOMER_RELATIONS: 'Strategy & customer relations',
+  SOCIAL_MEDIA_MANAGER: 'Social media manager',
   EMPLOYEE: 'Employee',
 };
 

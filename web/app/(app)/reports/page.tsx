@@ -8,7 +8,7 @@ import { useData } from '@/lib/useData';
 import { isoDate, query, autoGrid } from '@/lib/query';
 import { fmtPct, fmtMoney, label } from '@/lib/format';
 import { RankingChart } from '@/components/charts';
-import { Alert, Button, Card, EmptyState, Field, Loading, Metric, PageHeader, Table, Tabs, errMsg, useToast } from '@/components/ui';
+import { Alert, Button, Card, EmptyState, Field, Loading, Metric, PageHeader, Table, Tabs, UserCell, errMsg, useToast } from '@/components/ui';
 
 type Tab = 'export' | 'ranking' | 'project';
 const EXPORTS = [
@@ -76,7 +76,7 @@ export default function ReportsPage() {
                   empty={<EmptyState title="No data" />}
                   columns={[
                     { key: 'rank', header: '#', render: (r: any) => r.rank },
-                    { key: 'name', header: 'Employee', render: (r: any) => <div><div style={{ fontWeight: 550 }}>{r.employee.fullName}</div><div className="caption">{r.employee.jobTitle ?? r.employee.employeeCode}</div></div> },
+                    { key: 'name', header: 'Employee', render: (r: any) => <UserCell name={r.employee.fullName} subtitle={r.employee.jobTitle ?? r.employee.employeeCode} /> },
                     { key: 'kpi', header: 'KPI', align: 'right', render: (r: any) => fmtPct(r.kpiPerformance) },
                     { key: 'check', header: 'Checklist', align: 'right', render: (r: any) => fmtPct(r.checklistCompletionPct) },
                     { key: 'att', header: 'Attendance', align: 'right', render: (r: any) => fmtPct(r.attendancePct) },

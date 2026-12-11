@@ -6,7 +6,15 @@ import { ALL_PERMISSION_KEYS, PERMISSIONS, ROLE_DEFAULTS, SUPER_ONLY } from './p
 /** Company roles that hold every permission (ADMIN except the super-only ones). */
 const FULL_ACCESS_ROLES = ['SUPER_ADMIN', 'ADMIN'];
 /** Company roles that can be given permissions in the matrix. */
-const MATRIX_ROLES = ['OPERATIONS_MANAGER', 'HR_MANAGER', 'MARKETING_MANAGER', 'EMPLOYEE'];
+const MATRIX_ROLES = [
+  'OPERATIONS_MANAGER',
+  'HR_MANAGER',
+  'MARKETING_MANAGER',
+  'TECH_LEAD',
+  'STRATEGY_CUSTOMER_RELATIONS',
+  'SOCIAL_MEDIA_MANAGER',
+  'EMPLOYEE',
+];
 
 @Injectable()
 export class PermissionsService implements OnModuleInit {

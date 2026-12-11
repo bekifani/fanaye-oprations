@@ -7,7 +7,7 @@ import { usePermissions } from '@/lib/permissions';
 import { useProjects } from '@/lib/session';
 import { fmtDay, label } from '@/lib/format';
 import { COST_CATEGORIES, PAYMENT_KINDS, PAYMENT_METHODS, PRESET_LABEL, Preset, currentMonth, money, monthLabel, rangeFor } from '@/lib/finance';
-import { Alert, Badge, Button, Card, EmptyState, Field, Loading, Metric, Modal, PageHeader, Table, Tabs, errMsg, useToast } from '@/components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Loading, Metric, Modal, PageHeader, Table, Tabs, UserCell, errMsg, useToast } from '@/components/ui';
 import { autoGrid } from '@/lib/query';
 
 type Tab = 'overview' | 'payroll' | 'payments' | 'costs';
@@ -150,7 +150,7 @@ function PayrollTab() {
                 rowKey={(r: any) => r.id}
                 empty="No payroll recorded for this month."
                 columns={[
-                  { key: 'employee', header: 'Employee', render: (r: any) => r.employee?.fullName ?? '—' },
+                  { key: 'employee', header: 'Employee', render: (r: any) => <UserCell name={r.employee?.fullName} /> },
                   { key: 'base', header: 'Base', align: 'right', render: (r: any) => money(r.base) },
                   { key: 'allowances', header: 'Allowances', align: 'right', render: (r: any) => money(r.allowances) },
                   { key: 'deductions', header: 'Deductions', align: 'right', render: (r: any) => money(r.deductions) },

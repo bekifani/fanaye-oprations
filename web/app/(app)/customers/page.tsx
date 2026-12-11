@@ -8,7 +8,7 @@ import { useProjects } from '@/lib/session';
 import { useData, clean, formValues } from '@/lib/useData';
 import { query } from '@/lib/query';
 import { fmtDateTime, fmtMoney, label } from '@/lib/format';
-import { Alert, Button, Card, EmptyState, Field, Loading, Metric, Modal, PageHeader, StatusBadge, Table, Tabs, errMsg, useToast, } from '@/components/ui';
+import { Alert, Button, Card, EmptyState, Field, Loading, Metric, Modal, PageHeader, StatusBadge, Table, Tabs, UserCell, errMsg, useToast, } from '@/components/ui';
 
 type Tab = 'directory' | 'renewals' | 'followups';
 const CUSTOMER_STATUSES = ['LEAD', 'PROSPECT', 'ONBOARDING', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'CHURNED'];
@@ -156,7 +156,7 @@ export default function CustomersPage() {
                 { key: 'renewal', header: 'Renews', render: (s: any) => (s.renewalDate ? fmtDateTime(s.renewalDate) : '—') },
                 { key: 'bucket', header: 'When', render: (s: any) => <StatusBadge status={s.bucket} text={bucketText(s.bucket, s.daysLeft)} /> },
                 { key: 'pay', header: 'Payment', render: (s: any) => <StatusBadge status={s.paymentStatus} /> },
-                { key: 'am', header: 'Account manager', render: (s: any) => s.accountManager?.fullName ?? '—' },
+                { key: 'am', header: 'Account manager', render: (s: any) => <UserCell name={s.accountManager?.fullName} size="xs" /> },
               ]}
             />
           </div>
@@ -174,7 +174,7 @@ export default function CustomersPage() {
               { key: 'when', header: 'Follow up', render: (f: any) => fmtDateTime(f.followUpAt) },
               { key: 'cust', header: 'Customer', render: (f: any) => <span style={{ fontWeight: 550 }}>{f.customer?.name}</span> },
               { key: 'sum', header: 'Last note', render: (f: any) => <span className="small">{f.summary}</span> },
-              { key: 'by', header: 'Owner', render: (f: any) => f.createdBy?.fullName ?? '—' },
+              { key: 'by', header: 'Owner', render: (f: any) => <UserCell name={f.createdBy?.fullName} size="xs" /> },
             ]}
           />
         </div>

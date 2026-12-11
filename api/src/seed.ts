@@ -2,6 +2,7 @@
  * Sample data for local development. Safe to re-run: records are matched by unique keys
  * and created only when missing. Run with: npm run db:seed (after migrations).
  */
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { addDays, dateOnly, todayKey } from './common/time';
@@ -14,21 +15,19 @@ async function main() {
   const today = todayKey(180);
 
   // Departments
-  for (const name of ['Management', 'Operations', 'Human Resources', 'Marketing', 'Sales', 'Customer Success', 'Creative']) {
+  for (const name of ['Management', 'Operations', 'Marketing', 'Sales', 'Business Development', 'Engineering']) {
     await prisma.department.upsert({ where: { name }, update: {}, create: { name } });
   }
   const dept = (name: string) => prisma.department.findUniqueOrThrow({ where: { name } });
 
-  // Employees (one global identity each)
+  // Employees (one global identity each). These are the real team; everyone else joins by invite link.
   const people = [
-    { code: 'EMP-0001', fullName: 'Daniel Kebede', email: 'admin@company.local', role: 'SUPER_ADMIN', jobTitle: 'Founder & CEO', d: 'Management' },
-    { code: 'EMP-0002', fullName: 'Hana Girma', email: 'ops@company.local', role: 'OPERATIONS_MANAGER', jobTitle: 'Operations Manager', d: 'Operations' },
-    { code: 'EMP-0003', fullName: 'Selam Bekele', email: 'hr@company.local', role: 'HR_MANAGER', jobTitle: 'HR Manager', d: 'Human Resources' },
-    { code: 'EMP-0004', fullName: 'Dawit Mekonnen', email: 'marketing@company.local', role: 'MARKETING_MANAGER', jobTitle: 'Marketing Manager', d: 'Marketing' },
-    { code: 'EMP-0005', fullName: 'Rahel Abebe', email: 'sales@company.local', role: 'EMPLOYEE', jobTitle: 'Sales Representative', d: 'Sales' },
-    { code: 'EMP-0006', fullName: 'Kidus Haile', email: 'support@company.local', role: 'EMPLOYEE', jobTitle: 'Customer Support', d: 'Customer Success' },
-    { code: 'EMP-0007', fullName: 'Meron Assefa', email: 'editor@company.local', role: 'EMPLOYEE', jobTitle: 'Social Media Editor', d: 'Creative' },
-    { code: 'EMP-0008', fullName: 'Yonas Tadesse', email: 'implementation@company.local', role: 'EMPLOYEE', jobTitle: 'Implementation Specialist', d: 'Customer Success' },
+    { code: 'EMP-0001', fullName: 'Bereket Mesefen', email: 'bereket@restorch.com', role: 'SUPER_ADMIN', jobTitle: 'Founder & CEO', d: 'Management' },
+    { code: 'EMP-0002', fullName: 'Abraham Shiferaw', email: 'abraham@restorch.com', role: 'ADMIN', jobTitle: 'Admin & Operations Manager', d: 'Operations' },
+    { code: 'EMP-0003', fullName: 'Danay Birhane', email: 'danay@restorch.com', role: 'MARKETING_MANAGER', jobTitle: 'Marketing & Sales', d: 'Marketing' },
+    { code: 'EMP-0004', fullName: 'Natnael Samuel', email: 'natnael@restorch.com', role: 'STRATEGY_CUSTOMER_RELATIONS', jobTitle: 'Partnership & Collaboration', d: 'Business Development' },
+    { code: 'EMP-0005', fullName: 'Minilik Belachew', email: 'minilik@restorch.com', role: 'TECH_LEAD', jobTitle: 'Tech Lead', d: 'Engineering' },
+    { code: 'EMP-0006', fullName: 'Arsema Habtamu', email: 'arsema@restorch.com', role: 'SOCIAL_MEDIA_MANAGER', jobTitle: 'Sales & Social Media', d: 'Sales' },
   ] as const;
 
   const emp: Record<string, { id: string }> = {};
@@ -36,7 +35,12 @@ async function main() {
     const d = await dept(p.d);
     emp[p.email] = await prisma.employee.upsert({
       where: { email: p.email },
-      update: {},
+      update: {
+        fullName: p.fullName,
+        role: p.role as any,
+        jobTitle: p.jobTitle,
+        departmentId: d.id,
+      },
       create: {
         employeeCode: p.code,
         fullName: p.fullName,
@@ -49,8 +53,8 @@ async function main() {
       },
     });
   }
-  const ops = emp['ops@company.local'].id;
-  const mktg = emp['marketing@company.local'].id;
+  const ops = emp['abraham@restorch.com'].id;
+  const mktg = emp['danay@restorch.com'].id;
 
   // Projects
   const projectDefs = [
@@ -84,18 +88,20 @@ async function main() {
       create: { employeeId: emp[email].id, projectId: project[projectName].id, position, startDate: dateOnly(addDays(today, -60)) },
     });
   };
-  await assign('marketing@company.local', 'Restorch', 'Marketing Manager');
-  await assign('sales@company.local', 'Restorch', 'Sales Representative');
-  await assign('support@company.local', 'Restorch', 'Customer Support');
-  await assign('editor@company.local', 'Restorch', 'Social Media Editor');
-  await assign('implementation@company.local', 'Restorch', 'Implementation Specialist');
-  await assign('sales@company.local', 'Tena Meaza', 'Sales Representative');
-  await assign('editor@company.local', 'Tena Meaza', 'Social Media Editor');
-  await assign('implementation@company.local', 'SpeedOps', 'Implementation Specialist');
-  await assign('support@company.local', 'SpeedOps', 'Customer Support');
-  await assign('marketing@company.local', 'TefTef', 'Marketing Manager');
+  await assign('bereket@restorch.com', 'Restorch', 'Super Admin');
+  await assign('abraham@restorch.com', 'Restorch', 'Admin & Operations Manager');
+  await assign('danay@restorch.com', 'Restorch', 'Marketing & Sales');
+  await assign('natnael@restorch.com', 'Restorch', 'Partnership & Collaboration');
+  await assign('minilik@restorch.com', 'Restorch', 'Tech Lead');
+  await assign('arsema@restorch.com', 'Restorch', 'Sales Representative');
+  await assign('arsema@restorch.com', 'Restorch', 'Social Media Editor');
+  await assign('danay@restorch.com', 'Tena Meaza', 'Marketing & Sales');
+  await assign('arsema@restorch.com', 'Tena Meaza', 'Social Media Editor');
+  await assign('minilik@restorch.com', 'SpeedOps', 'Tech Lead');
+  await assign('natnael@restorch.com', 'SpeedOps', 'Partnership & Collaboration');
+  await assign('danay@restorch.com', 'TefTef', 'Marketing & Sales');
 
-  // Daily checklist items (from the specification)
+  // Daily checklist items (from the specification). Everyone can get their own via invite links.
   const items: Array<[string, string, string, string[], string]> = [
     ['Restorch', 'Customer Support', 'Check all incoming customer inquiries', ['Check inbox and chat', 'Note any urgent issues'], '09:00'],
     ['Restorch', 'Customer Support', 'Follow up on unresolved customer issues', [], '11:00'],
@@ -137,7 +143,7 @@ async function main() {
 
   // KPIs (dynamic definitions)
   const kpis: Array<any> = [
-    { position: 'Sales Representative', name: 'Prospects contacted', target: 50, period: 'WEEKLY', unit: 'prospects', aggregation: 'SUM', requiresEvidence: false, assignee: 'sales@company.local' },
+    { position: 'Sales Representative', name: 'Prospects contacted', target: 50, period: 'WEEKLY', unit: 'prospects', aggregation: 'SUM', requiresEvidence: false, assignee: 'arsema@restorch.com' },
     { position: 'Sales Representative', name: 'Product demonstrations conducted', target: 10, period: 'WEEKLY', unit: 'demos', aggregation: 'SUM', requiresEvidence: true },
     { position: 'Sales Representative', name: 'New customers acquired', target: 5, period: 'MONTHLY', unit: 'customers', aggregation: 'SUM', requiresEvidence: false },
     { position: 'Social Media Editor', name: 'Videos edited', target: 10, period: 'WEEKLY', unit: 'videos', aggregation: 'SUM', requiresEvidence: true },
@@ -184,9 +190,9 @@ async function main() {
         location: 'Addis Ababa',
         source: 'Referral',
         status: 'ACTIVE',
-        salesRepId: emp['sales@company.local'].id,
-        supportRepId: emp['support@company.local'].id,
-        implementerId: emp['implementation@company.local'].id,
+        salesRepId: mktg,
+        supportRepId: emp['natnael@restorch.com'].id,
+        implementerId: emp['minilik@restorch.com'].id,
       },
     });
     await prisma.subscription.create({
@@ -200,15 +206,79 @@ async function main() {
         renewalDate: dateOnly(addDays(today, 5)),
         status: 'ACTIVE',
         paymentStatus: 'UNPAID',
-        accountManagerId: emp['sales@company.local'].id,
+        accountManagerId: emp['arsema@restorch.com'].id,
       },
     });
   }
 
+  // ---------- 200 sample tasks (idempotent: only tasks this seeder created are replaced) ----------
+  const taskTemplates = [
+    'Prepare onboarding guide for a new customer',
+    'Review weekly sales pipeline',
+    'Fix reported bug in the dashboard',
+    'Draft social media calendar',
+    'Follow up with a warm lead',
+    'Update the project status page',
+    'Write release notes',
+    'Schedule a training session',
+    'Audit customer subscription renewals',
+    'Design a landing page mockup',
+    'Record a product demo video',
+    'Analyze support ticket trends',
+    'Plan next sprint backlog',
+    'Improve API error messages',
+    'Collect feedback from pilot users',
+    'Reconcile monthly expenses',
+    'Prepare the quarterly report',
+    'Test the mobile layout',
+    'Reply to partnership inquiries',
+    'Optimize the slow database query',
+    'Migrate legacy customer records',
+    'Write a blog post about a feature',
+    'Interview candidates for a role',
+    'Set up monitoring alerts',
+    'Document the deployment process',
+  ];
+  const statuses = ['NOT_STARTED', 'NOT_STARTED', 'IN_PROGRESS', 'IN_PROGRESS', 'BLOCKED', 'DONE', 'DONE', 'SKIPPED'];
+  const priorities = ['LOW', 'MEDIUM', 'MEDIUM', 'HIGH', 'URGENT'];
+
+  await prisma.task.deleteMany({ where: { title: { startsWith: '[seed] ' } } });
+  const projectList = Object.values(project);
+  const employeeList = people.map((p) => emp[p.email].id);
+  const createdTasks: Array<{ id: string }> = [];
+  for (let i = 0; i < 200; i++) {
+    const status = statuses[i % statuses.length];
+    const assignee = employeeList[i % employeeList.length];
+    const creator = employeeList[(i + 2) % employeeList.length];
+    const t = await prisma.task.create({
+      data: {
+        projectId: projectList[i % projectList.length].id,
+        title: `[seed] ${taskTemplates[i % taskTemplates.length]}`,
+        description: `Sample task #${i + 1} for testing lists, filters and boards.`,
+        priority: priorities[i % priorities.length] as any,
+        status: status as any,
+        dueDate: dateOnly(addDays(today, (i % 20) - 7)),
+        completedAt: status === 'DONE' ? new Date() : null,
+        createdById: creator,
+        assigneeId: assignee,
+      },
+    });
+    createdTasks.push(t);
+  }
+  // Subtasks and comments on the first few tasks so detail views have data.
+  for (let i = 0; i < 20; i++) {
+    await prisma.task.create({
+      data: { projectId: projectList[i % projectList.length].id, title: `[seed] Subtask ${i + 1}`, createdById: employeeList[i % employeeList.length], parentId: createdTasks[i].id },
+    });
+    await prisma.taskComment.create({
+      data: { taskId: createdTasks[i].id, authorId: employeeList[(i + 1) % employeeList.length], body: `Sample comment on task ${i + 1}.`, management: i % 4 === 0 },
+    });
+  }
+
   console.log('Seed complete.');
-  console.log(`Sign in with any of these accounts (password: ${SEED_PASSWORD}):`);
+  console.log(`Team accounts (password: ${SEED_PASSWORD}):`);
   for (const p of people) console.log(`  ${p.email}  (${p.role})`);
-  console.log('Change these passwords before using the system for real.');
+  console.log('Generate invite links for new people from Employees or Settings → Team invites.');
 }
 
 main()

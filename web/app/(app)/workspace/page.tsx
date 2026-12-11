@@ -25,6 +25,9 @@ export default function WorkspacePage() {
   const d = ws.data;
   // Evidence for the open dialog comes from the live checklist data, so uploads appear immediately.
   const evidRow = evid && d?.checklist ? d.checklist.rows.find((r: any) => r.item.id === evid.row.item.id) : null;
+  // Daily items reset every midnight; weekly items stay all week and reset Monday.
+  const dailyRows: any[] = (d?.checklist?.rows ?? []).filter((r: any) => r.cadence !== 'weekly');
+  const weeklyRows: any[] = (d?.checklist?.rows ?? []).filter((r: any) => r.cadence === 'weekly');
 
   async function attendance(path: string, done: string) {
     setBusy(true);
@@ -132,46 +135,25 @@ export default function WorkspacePage() {
       </div>
 
       {d.checklist && (
-        <div style={{ marginTop: 16 }}>
+        <div style={{ marginTop: 16 }} className="stack">
           <Card title="Today's checklist" actions={<span className="small muted">{d.checklist.date}</span>} flush>
             <Table
               rowKey={(r: any) => r.item.id}
-              rows={d.checklist.rows}
+              rows={dailyRows}
               empty={<EmptyState title="Nothing scheduled today" />}
-              columns={[
-                {
-                  key: 'item',
-                  header: 'Item',
-                  render: (r: any) => (
-                    <div>
-                      <div style={{ fontWeight: 550 }}>{r.item.title}</div>
-                      <div className="caption">
-                        {r.item.dueTime ? `Due ${r.item.dueTime}` : 'Any time'}
-                        {r.item.requiresEvidence ? ' · evidence required' : ''}
-                      </div>
-                    </div>
-                  ),
-                },
-                { key: 'status', header: 'Status', render: (r: any) => <StatusBadge status={r.overdue && r.status === 'PENDING' ? 'OVERDUE' : r.status} text={r.overdue && r.status === 'PENDING' ? 'Overdue' : undefined} /> },
-                {
-                  key: 'actions',
-                  header: '',
-                  align: 'right',
-                  render: (r: any) => (
-                    <div className="row" style={{ justifyContent: 'flex-end' }}>
-                      <Button size="sm" variant="ghost" onClick={() => openEvidence(r)}>
-                        {`Evidence${r.completion?.evidence?.length ? ` (${r.completion.evidence.length})` : ''}`}
-                      </Button>
-                      {!(r.status === 'COMPLETED' || r.status === 'NOT_APPLICABLE') && (
-                        <>
-                          <Button size="sm" disabled={busy} onClick={() => record(r, 'COMPLETED')}>Complete</Button>
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setMissing(r)}>Missed</Button>
-                        </>
-                      )}
-                    </div>
-                  ),
-                },
-              ]}
+              columns={CHECKLIST_COLUMNS({ openEvidence, record, setMissing, busy })}
+            />
+          </Card>
+          <Card
+            title="This week's checklist"
+            actions={<span className="small muted">Resets Monday · {d.checklist.summary?.weeklyDone ?? 0}/{d.checklist.summary?.weeklyTotal ?? 0} done</span>}
+            flush
+          >
+            <Table
+              rowKey={(r: any) => r.item.id}
+              rows={weeklyRows}
+              empty={<EmptyState title="No weekly items" body="Weekly tasks appear here and stay until the week resets on Monday." />}
+              columns={CHECKLIST_COLUMNS({ openEvidence, record, setMissing, busy })}
             />
           </Card>
         </div>
@@ -204,7 +186,7 @@ export default function WorkspacePage() {
           <Table
             rowKey={(t: any) => t.id}
             rows={d.tasks}
-            onRowClick={(t: any) => (window.location.href = `/tasks/${t.id}`)}
+            onRowClick={(t: any) => (window.location.href = `/tasks?task=${t.id}`)}
             empty={<EmptyState title="No open tasks" />}
             columns={[
               { key: 'title', header: 'Task', render: (t: any) => <span style={{ fontWeight: 550 }}>{t.title}</span> },
@@ -230,6 +212,7 @@ export default function WorkspacePage() {
           />
         </Card>
       </div>
+
 
       <EvidenceDialog
         open={!!evid}
@@ -266,4 +249,55 @@ export default function WorkspacePage() {
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+}
+
+/** Shared columns for the daily and weekly checklist tables. */
+function CHECKLIST_COLUMNS(actions: {
+  openEvidence: (r: any) => void;
+  record: (r: any, status: string) => void;
+  setMissing: (r: any) => void;
+  busy: boolean;
+}) {
+  return [
+    {
+      key: 'item',
+      header: 'Item',
+      render: (r: any) => (
+        <div>
+          <div style={{ fontWeight: 550 }}>
+            {r.item.title}
+            <span
+              className="caption"
+              style={{ marginLeft: 8, padding: '1px 7px', borderRadius: 999, border: '1px solid var(--border)', background: 'var(--sunken)' }}
+            >
+              {r.cadence === 'weekly' ? 'Weekly' : 'Daily'}
+            </span>
+          </div>
+          <div className="caption">
+            {r.item.dueTime ? `Due ${r.item.dueTime}` : 'Any time'}
+            {r.item.requiresEvidence ? ' · evidence required' : ''}
+          </div>
+        </div>
+      ),
+    },
+    { key: 'status', header: 'Status', render: (r: any) => <StatusBadge status={r.overdue && r.status === 'PENDING' ? 'OVERDUE' : r.status} text={r.overdue && r.status === 'PENDING' ? 'Overdue' : undefined} /> },
+    {
+      key: 'actions',
+      header: '',
+      align: 'right' as const,
+      render: (r: any) => (
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <Button size="sm" variant="ghost" onClick={() => actions.openEvidence(r)}>
+            {`Evidence${r.completion?.evidence?.length ? ` (${r.completion.evidence.length})` : ''}`}
+          </Button>
+          {!(r.status === 'COMPLETED' || r.status === 'NOT_APPLICABLE') && (
+            <>
+              <Button size="sm" disabled={actions.busy} onClick={() => actions.record(r, 'COMPLETED')}>Complete</Button>
+              <Button size="sm" variant="ghost" disabled={actions.busy} onClick={() => actions.setMissing(r)}>Missed</Button>
+            </>
+          )}
+        </div>
+      ),
+    },
+  ];
 }

@@ -9,7 +9,7 @@ import { useData } from '@/lib/useData';
 import { fmtDateTime, fmtPct } from '@/lib/format';
 import { autoGrid } from '@/lib/query';
 import { money, monthLabel } from '@/lib/finance';
-import { Alert, Card, EmptyState, Loading, Metric, PageHeader, ProjectLogo, StatusBadge, Table } from '@/components/ui';
+import { Alert, Avatar, Card, EmptyState, Loading, Metric, PageHeader, ProjectLogo, StatusBadge, Table } from '@/components/ui';
 import { ProjectComparisonChart } from '@/components/charts';
 
 export default function OverviewPage() {
@@ -110,9 +110,12 @@ export default function OverviewPage() {
                     <div className="small muted" style={{ marginBottom: 6 }}>Overdue tasks</div>
                     {a.overdueTasks.length === 0 && <div className="small faint">None — well done.</div>}
                     {a.overdueTasks.slice(0, 5).map((t: any) => (
-                      <Link key={t.id} href={`/tasks/${t.id}`} className="row between small" style={{ padding: '4px 0' }}>
+                      <Link key={t.id} href={`/tasks?task=${t.id}`} className="row between small" style={{ padding: '4px 0' }}>
                         <span className="truncate">{t.title}</span>
-                        <span className="faint">{t.assignee?.fullName ?? 'Unassigned'}</span>
+                        <span className="row faint" style={{ gap: 6 }}>
+                          {t.assignee?.fullName && <Avatar name={t.assignee.fullName} size="xs" />}
+                          {t.assignee?.fullName ?? 'Unassigned'}
+                        </span>
                       </Link>
                     ))}
                   </div>
@@ -122,7 +125,10 @@ export default function OverviewPage() {
                     {a.missedChecklists.slice(0, 5).map((m: any) => (
                       <div key={m.id} className="row between small" style={{ padding: '4px 0' }}>
                         <span className="truncate">{m.checklistItem.title}</span>
-                        <span className="faint">{m.employee?.fullName}</span>
+                        <span className="row faint" style={{ gap: 6 }}>
+                          {m.employee?.fullName && <Avatar name={m.employee.fullName} size="xs" />}
+                          {m.employee?.fullName}
+                        </span>
                       </div>
                     ))}
                   </div>

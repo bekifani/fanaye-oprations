@@ -1,0 +1,162 @@
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [NestFactory] Starting Nest application...
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] PrismaModule dependencies initialized +99ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] ConfigHostModule dependencies initialized +38ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] CommonModule dependencies initialized +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] DiscoveryModule dependencies initialized +3ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] SettingsModule dependencies initialized +3ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] ActivityModule dependencies initialized +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] PermissionsModule dependencies initialized +3ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] ConfigModule dependencies initialized +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] ConfigModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] ScheduleModule dependencies initialized +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] EmployeesModule dependencies initialized +4ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] AttendanceModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] TasksModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] CustomersModule dependencies initialized +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] FinanceModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] ChecklistsModule dependencies initialized +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] JwtModule dependencies initialized +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] ProjectsModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] ReportsModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] DashboardModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] EvidenceModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] AppModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] KpisModule dependencies initialized +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [InstanceLoader] AuthModule dependencies initialized +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] AuthController {/api/auth}: +120ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/auth/login, POST} route +8ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/auth/me, GET} route +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/auth/change-password, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/auth/invites, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/auth/invites/:token, GET} route +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/auth/invites/:token/accept, POST} route +3ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] EmployeesController {/api/employees}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/employees, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/employees/me, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/employees/me, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/employees, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/employees/:id, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/employees/:id, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/employees/:id/timeline, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] DepartmentsController {/api/departments}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/departments, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/departments, POST} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] ProjectsController {/api/projects}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects/assignments/:assignmentId, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects/:id, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects/:id, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects/:id, DELETE} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects/:id/overview, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects/:id/team, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/projects/:id/assignments, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] KpisController {/api/kpis}: +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/definitions, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/definitions, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/definitions/:id, PATCH} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/my, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/performance, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/history, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/project-summary, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/submissions, GET} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/submission-history, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/submissions, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/submissions/:id, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/submissions/:id/submit, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/kpis/submissions/:id/review, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] ChecklistsController {/api/checklists}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/items, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/items, POST} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/items/:id, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/items/:id, DELETE} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/templates/copy, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/my, GET} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/completions, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/matrix, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/compliance, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/checklists/reset, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] EvidenceController {/api/evidence}: +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/evidence/upload, POST} route +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/evidence, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/evidence/:id/download, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/evidence/:id, DELETE} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] AttendanceController {/api/attendance}: +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/status, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/clock-in, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/clock-out, POST} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/break/start, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/break/end, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/mine, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/records, GET} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/summary, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/attendance/records/:id/correct, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] LeaveController {/api/leave}: +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/leave, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/leave, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/leave/calendar, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/leave/balance, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/leave/:id/decision, PATCH} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/leave/:id/cancel, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] TasksController {/api/tasks}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/tasks, GET} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/tasks, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, GET} route +7ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, PATCH} route +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id/comments, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/tasks/:id, DELETE} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] TaskTemplatesController {/api/task-templates}: +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/task-templates, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/task-templates, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/task-templates/:id, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/task-templates/:id, DELETE} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] CustomersController {/api}: +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/customers, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/customers, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/customers/follow-ups, GET} route +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/customers/:id, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/customers/:id, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/customers/:id/interactions, POST} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/subscriptions, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/subscriptions, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/subscriptions/:id, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/subscriptions/reminders, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/subscriptions/reminders/notify, POST} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] ActivityController {/api}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/activity, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/notifications, GET} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/notifications/unread-count, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/notifications/:id/read, PATCH} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/notifications/read-all, POST} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] SettingsController {/api/settings}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/settings, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/settings, PUT} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] DashboardController {/api/dashboard}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/dashboard/overview, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/dashboard/projects, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/dashboard/workspace, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/dashboard/attention, GET} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] FinanceController {/api/finance}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/summary, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/payroll, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/payroll, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/payroll/:id, PUT} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/payroll/:id, DELETE} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/payments, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/payments, POST} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/payments/:id, DELETE} route +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/costs, GET} route +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/costs, POST} route +2ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/finance/costs/:id, DELETE} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] ReportsController {/api/reports}: +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/reports/export, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/reports/ranking, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/reports/project, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RoutesResolver] PermissionsController {/api/permissions}: +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/permissions/me, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/permissions/matrix, GET} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/permissions, PUT} route +0ms
+[Nest] 11352  - 12/11/2026, 12:00:24 PM     LOG [RouterExplorer] Mapped {/api/permissions/reset, POST} route +1ms
+[Nest] 11352  - 12/11/2026, 12:00:25 PM     LOG [NestApplication] Nest application successfully started +227ms
+Ops API running at http://localhost:4000/api
+[Nest] 11352  - 12/11/2026, 12:01:00 PM     LOG [ChecklistsScheduler] Checklist reset for 2026-12-11: daily missed=0 closed=0

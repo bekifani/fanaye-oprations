@@ -26,6 +26,17 @@ export default function EmployeesPage() {
   const isAdmin = can('employees.departments');
   const [deptOpen, setDeptOpen] = useState(false);
   const [deptName, setDeptName] = useState('');
+  // Invite link generated for one employee (shown in a modal).
+  const [invite, setInvite] = useState<{ name: string; link: string } | null>(null);
+
+  async function inviteLink(e: any) {
+    try {
+      const r = await api<{ token: string }>('/auth/invites', { method: 'POST', body: { email: e.email, fullName: e.fullName } });
+      setInvite({ name: e.fullName, link: `${window.location.origin}/invite/${r.token}` });
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
+  }
 
   async function onCreateDepartment(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -116,6 +127,16 @@ export default function EmployeesPage() {
               { key: 'dept', header: 'Department', render: (e: any) => e.department?.name ?? '—' },
               { key: 'role', header: 'Role', render: (e: any) => <span className="small">{ROLE_LABEL[e.role as keyof typeof ROLE_LABEL] ?? label(e.role)}</span> },
               { key: 'status', header: 'Status', render: (e: any) => <StatusBadge status={e.status} /> },
+              ...(canCreate ? [{
+                key: 'invite',
+                header: '',
+                align: 'right' as const,
+                render: (e: any) => (
+                  <Button size="sm" variant="ghost" onClick={(ev: React.MouseEvent) => { ev.stopPropagation(); inviteLink(e); }}>
+                    Invite link
+                  </Button>
+                ),
+              }] : []),
             ]}
           />
         </div>
@@ -159,6 +180,29 @@ export default function EmployeesPage() {
               ))}
             </div>
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!invite}
+        title="Invite link"
+        onClose={() => setInvite(null)}
+        width={560}
+        footer={<Button variant="secondary" onClick={() => setInvite(null)}>Close</Button>}
+      >
+        <div className="stack" style={{ gap: 8 }}>
+          <p className="small muted" style={{ margin: 0 }}>
+            Share this link with <strong>{invite?.name}</strong>. It expires in 7 days and can be used once to set a password.
+          </p>
+          <div className="row" style={{ gap: 8 }}>
+            <input className="input" readOnly value={invite?.link ?? ''} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
+            <Button
+              variant="secondary"
+              onClick={() => { if (invite) { navigator.clipboard?.writeText(invite.link); toast.success('Copied'); } }}
+            >
+              Copy
+            </Button>
+          </div>
         </div>
       </Modal>
 

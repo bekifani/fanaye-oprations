@@ -73,6 +73,9 @@ const SELF_SERVICE: string[] = [
 export const ROLE_DEFAULTS: Record<string, string[]> = {
   EMPLOYEE: [...SELF_SERVICE],
   MARKETING_MANAGER: [...SELF_SERVICE, 'page.approvals'],
+  TECH_LEAD: [...SELF_SERVICE, 'page.overview', 'page.employees', 'page.reports', 'page.approvals'],
+  STRATEGY_CUSTOMER_RELATIONS: [...SELF_SERVICE, 'page.overview', 'page.reports', 'page.approvals'],
+  SOCIAL_MEDIA_MANAGER: [...SELF_SERVICE, 'page.reports'],
   OPERATIONS_MANAGER: [
     ...SELF_SERVICE,
     'page.overview',

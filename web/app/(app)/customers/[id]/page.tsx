@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useData, clean, formValues } from '@/lib/useData';
 import { fmtDateTime, fmtMoney, label } from '@/lib/format';
-import { Alert, Button, Card, EmptyState, Field, Loading, Modal, PageHeader, StatusBadge, Table, errMsg, useToast } from '@/components/ui';
+import { Alert, Button, Card, EmptyState, Field, Loading, Modal, PageHeader, StatusBadge, Table, UserCell, errMsg, useToast } from '@/components/ui';
 
 const INTERACTION_TYPES = ['CALL', 'EMAIL', 'MEETING', 'VISIT', 'SUPPORT', 'NOTE'];
 const CUSTOMER_STATUSES = ['LEAD', 'PROSPECT', 'ONBOARDING', 'ACTIVE', 'INACTIVE', 'SUSPENDED', 'CHURNED'];
@@ -126,7 +126,7 @@ export default function CustomerDetailPage() {
                 { key: 'type', header: 'Type', render: (i: any) => <StatusBadge status={i.type} text={label(i.type)} /> },
                 { key: 'sum', header: 'Summary', render: (i: any) => i.summary },
                 { key: 'follow', header: 'Follow up', render: (i: any) => (i.followUpAt ? fmtDateTime(i.followUpAt) : '—') },
-                { key: 'by', header: 'By', render: (i: any) => i.createdBy?.fullName ?? '—' },
+                { key: 'by', header: 'By', render: (i: any) => <UserCell name={i.createdBy?.fullName} size="xs" /> },
               ]}
             />
           </Card>

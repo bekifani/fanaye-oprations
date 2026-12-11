@@ -6,7 +6,7 @@ import { useProjects } from '@/lib/session';
 import { useData } from '@/lib/useData';
 import { isoDate, query, autoGrid } from '@/lib/query';
 import { label } from '@/lib/format';
-import { Alert, Badge, Button, Card, EmptyState, Loading, Metric, PageHeader, StatusBadge, Table, errMsg, useToast } from '@/components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Loading, Metric, PageHeader, StatusBadge, Table, UserCell, errMsg, useToast } from '@/components/ui';
 
 type GroupBy = 'week' | 'day';
 type Filters = { from: string; to: string; position: string; employeeId: string; kpiId: string; status: string };
@@ -206,10 +206,10 @@ export default function KpiHistoryPage() {
                       key: 'emp',
                       header: 'Employee',
                       render: (r: any) => (
-                        <div>
-                          <div style={{ fontWeight: 550 }}>{r.employee?.fullName ?? '—'}</div>
-                          <div className="caption">{r.employee?.jobTitle ?? ''}</div>
-                        </div>
+                        <UserCell
+                          name={r.employee?.fullName}
+                          subtitle={r.employee?.jobTitle ?? ''}
+                        />
                       ),
                     },
                     { key: 'pos', header: 'Position', render: (r: any) => r.kpi?.position ?? '—' },

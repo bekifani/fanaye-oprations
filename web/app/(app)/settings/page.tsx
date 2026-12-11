@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { ADMIN_ROLES, useAuth } from '@/lib/session';
+import { ADMIN_ROLES, useAuth, useProjects } from '@/lib/session';
 import { usePermissions } from '@/lib/permissions';
 import { useData, clean, formValues } from '@/lib/useData';
 import { Alert, Button, Card, Field, Loading, PageHeader, Tabs, errMsg, useToast } from '@/components/ui';
 
-type Tab = 'company' | 'password';
+type Tab = 'company' | 'invites' | 'password';
 const WEEKDAYS = [
   { n: 1, label: 'Mon' },
   { n: 2, label: 'Tue' },
@@ -37,11 +37,13 @@ export default function SettingsPage() {
           onChange={setTab}
           items={[
             ...(isAdmin ? [{ value: 'company' as Tab, label: 'Company' }] : []),
+            ...(can('employees.create') ? [{ value: 'invites' as Tab, label: 'Team invites' }] : []),
             { value: 'password', label: 'Change password' },
           ]}
         />
       </div>
       {tab === 'company' && isAdmin && <CompanySettings />}
+      {tab === 'invites' && can('employees.create') && <InviteGenerator />}
       {tab === 'password' && <PasswordForm />}
       {!isAdmin && tab === 'company' && <Alert tone="info">Only administrators can change company settings.</Alert>}
     </>
@@ -136,6 +138,93 @@ function CompanySettings() {
       <div><Button type="submit" loading={busy}>Save settings</Button></div>
       <p className="small faint">Last changes are recorded in the activity log. Settings are shared by everyone in the company.</p>
     </form>
+  );
+}
+
+function InviteGenerator() {
+  const { projects } = useProjects();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState('');
+  const [position, setPosition] = useState('');
+  const [positions, setPositions] = useState<string[]>([]);
+
+  // Positions come from the people already assigned to the chosen project.
+  useEffect(() => {
+    if (!projectId) return setPositions([]);
+    api<{ assignments?: Array<{ position: string }> }>(`/projects/${projectId}`)
+      .then((p) => setPositions([...new Set((p.assignments ?? []).map((a) => a.position))].filter(Boolean) as string[]))
+      .catch(() => setPositions([]));
+  }, [projectId]);
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const v = clean(formValues(e));
+    setBusy(true);
+    setLink(null);
+    try {
+      const r = await api<{ token: string }>('/auth/invites', {
+        method: 'POST',
+        body: { email: v.email, fullName: v.fullName, role: v.role, jobTitle: v.jobTitle, projectId: projectId || undefined, position: position || undefined },
+      });
+      setLink(`${window.location.origin}/invite/${r.token}`);
+      toast.success('Invite link created');
+      e.currentTarget.reset();
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Invite a team member">
+      <form className="stack" onSubmit={submit} style={{ maxWidth: 640 }}>
+        <div className="grid-2" style={{ gap: 12 }}>
+          <Field label="Full name" required>
+            <input className="input" name="fullName" required placeholder="e.g. Sara Bekele" />
+          </Field>
+          <Field label="Email" required>
+            <input className="input" type="email" name="email" required placeholder="name@company.com" />
+          </Field>
+          <Field label="Role">
+            <select className="input" name="role" defaultValue="EMPLOYEE">
+              {ADMIN_ROLES.map((r: any) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Job title">
+            <input className="input" name="jobTitle" placeholder="e.g. Sales Representative" />
+          </Field>
+          <Field label="Project">
+            <select className="input" value={projectId} onChange={(e) => { setProjectId(e.target.value); setPosition(''); }}>
+              <option value="">No project</option>
+              {projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Position">
+            {positions.length ? (
+              <select className="input" value={position} onChange={(e) => setPosition(e.target.value)}>
+                <option value="">Choose a position</option>
+                {positions.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            ) : (
+              <input className="input" value={position} onChange={(e) => setPosition(e.target.value)} placeholder="e.g. Sales Representative" />
+            )}
+          </Field>
+        </div>
+        <Button type="submit" loading={busy} style={{ alignSelf: 'flex-start' }}>Generate invite link</Button>
+        {link && (
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="small muted">Share this link. It expires in 7 days and can be used once.</span>
+            <div className="row" style={{ gap: 8 }}>
+              <input className="input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+              <Button type="button" variant="secondary" onClick={() => { navigator.clipboard?.writeText(link); toast.success('Copied'); }}>Copy</Button>
+            </div>
+          </div>
+        )}
+      </form>
+    </Card>
   );
 }
 
