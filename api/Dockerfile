@@ -27,16 +27,12 @@ ENV NODE_ENV=production
 
 COPY package.json package-lock.json* ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm i --omit=dev --legacy-peer-deps --no-audit --no-fund && \
-    npm i --no-save --legacy-peer-deps --no-audit --no-fund ts-node@^10.9.2 typescript@^5.9.3
+    npm i --omit=dev --legacy-peer-deps --no-audit --no-fund
 
 COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /usr/src/app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=builder /usr/src/app/dist ./dist
 COPY --from=builder /usr/src/app/prisma ./prisma
-COPY --from=builder /usr/src/app/src/seed.ts ./src/seed.ts
-COPY --from=builder /usr/src/app/src/common ./src/common
-COPY tsconfig.json ./
 
 COPY ./startup.prod.sh /opt/startup.prod.sh
 RUN sed -i 's/\r$//' /opt/startup.prod.sh && chmod +x /opt/startup.prod.sh
