@@ -9,7 +9,7 @@ WORKDIR /usr/src/app
 
 COPY package.json package-lock.json* ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --no-audit --no-fund
+    npm i --legacy-peer-deps --no-audit --no-fund
 
 COPY . .
 
@@ -27,8 +27,8 @@ ENV NODE_ENV=production
 
 COPY package.json package-lock.json* ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev --no-audit --no-fund && \
-    npm install --no-save --no-audit --no-fund ts-node@^10.9.2 typescript@^5.9.3
+    npm i --omit=dev --legacy-peer-deps --no-audit --no-fund && \
+    npm i --no-save --legacy-peer-deps --no-audit --no-fund ts-node@^10.9.2 typescript@^5.9.3
 
 COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /usr/src/app/node_modules/@prisma/client ./node_modules/@prisma/client

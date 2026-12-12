@@ -7,7 +7,7 @@ WORKDIR /usr/src/app
 
 COPY package.json package-lock.json* ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --prefer-offline --no-audit --no-fund
+    npm i --legacy-peer-deps --prefer-offline --no-audit --no-fund
 
 # Stage 2: Builder
 FROM node:22-alpine AS builder
