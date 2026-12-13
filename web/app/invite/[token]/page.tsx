@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
-import { api } from '../../../lib/api';
-import { Alert, Button, Field, Loading, errMsg } from '../../../components/ui';
-import { Logo } from '../../../components/Logo';
+import { ArrowRight, Loader2 } from 'lucide-react';
+import { api } from '@/lib/api';
+import { Alert, errMsg } from '@/components/ui';
+import { LogoMark } from '@/components/Logo';
 
-/** The invitee sees who invited them, sets a password, then signs in. */
 export default function InvitePage() {
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
@@ -39,56 +38,79 @@ export default function InvitePage() {
     }
   }
 
-  return (
-    <div className="login-wrap">
-      <aside className="login-brand">
-        <Logo product="Operations" variant="light" />
-        <div>
-          <div className="eyebrow" style={{ color: 'var(--gold)' }}>You are invited</div>
-          <h2 style={{ marginTop: 18 }}>Set your password and step into your workspace.</h2>
-          <p>Your position and project are already assigned. Choose a password to activate your account.</p>
-        </div>
-        <div style={{ fontSize: 12, color: 'rgba(251, 249, 244, 0.5)' }}>Fanaye Consulting &amp; Engineering</div>
-      </aside>
+  const meta = invite
+    ? [invite.email, invite.jobTitle ?? invite.role, invite.positions?.length ? invite.positions.join(', ') : null]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
-      <main className="login-form-side">
-        <div className="card login-card">
-          <div className="eyebrow" style={{ marginBottom: 14 }}>Join</div>
-          {done ? (
-            <>
-              <h2 style={{ marginBottom: 8 }}>You are all set</h2>
-              <p className="muted small" style={{ marginBottom: 20 }}>Your password is saved. Sign in to start.</p>
-              <Button size="lg" icon={<ArrowRight size={16} />} style={{ width: '100%' }} onClick={() => router.replace('/login')}>
-                Go to sign in
-              </Button>
-            </>
-          ) : error && !invite ? (
-            <Alert>{error}</Alert>
-          ) : !invite ? (
-            <Loading rows={3} />
-          ) : (
-            <>
-              <h2 style={{ marginBottom: 8 }}>Welcome, {invite.fullName}</h2>
-              <p className="muted small" style={{ marginBottom: 20 }}>
-                {invite.email} · {invite.jobTitle ?? invite.role}
-                {invite.positions?.length ? ` · ${invite.positions.join(', ')}` : ''}
-              </p>
-              <form className="stack" onSubmit={onSubmit} noValidate>
-                {error && <Alert>{error}</Alert>}
-                <Field label="New password" required>
-                  <input className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-                </Field>
-                <Field label="Confirm password" required>
-                  <input className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
-                </Field>
-                <Button size="lg" type="submit" loading={busy} icon={<ArrowRight size={16} />} style={{ width: '100%', marginTop: 4 }}>
-                  Set password
-                </Button>
-              </form>
-            </>
-          )}
+  return (
+    <main className="login-page">
+      <div className="login-column">
+        <div className="login-brandline">
+          <LogoMark className="login-mark-img" />
         </div>
-      </main>
-    </div>
+
+        {done ? (
+          <>
+            <h1 className="login-title">You are all set</h1>
+            <p className="login-terms" style={{ marginTop: -10, marginBottom: 22 }}>
+              Your password is saved. Sign in to start.
+            </p>
+            <button className="login-primary" type="button" onClick={() => router.replace('/login')}>
+              <ArrowRight size={16} />
+              Continue to sign in
+            </button>
+          </>
+        ) : error && !invite ? (
+          <>
+            <h1 className="login-title">Invitation unavailable</h1>
+            <Alert>{error}</Alert>
+            <button className="login-primary" type="button" onClick={() => router.replace('/login')} style={{ marginTop: 16 }}>
+              Go to sign in
+            </button>
+          </>
+        ) : !invite ? (
+          <>
+            <h1 className="login-title">Join your workspace</h1>
+            <p className="login-terms">Loading your invitation…</p>
+          </>
+        ) : (
+          <>
+            <h1 className="login-title">Welcome, {invite.fullName}</h1>
+            <p className="login-terms" style={{ marginTop: -10, marginBottom: 22 }}>
+              {meta}
+            </p>
+            <form className="login-form" onSubmit={onSubmit} noValidate>
+              {error && <Alert>{error}</Alert>}
+              <input
+                className="login-field"
+                type="password"
+                autoComplete="new-password"
+                placeholder="New password"
+                aria-label="New password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <input
+                className="login-field"
+                type="password"
+                autoComplete="new-password"
+                placeholder="Confirm password"
+                aria-label="Confirm password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                required
+              />
+              <button className="login-primary" type="submit" disabled={busy}>
+                {busy ? <Loader2 size={16} className="spin" /> : <ArrowRight size={16} />}
+                Set password
+              </button>
+            </form>
+          </>
+        )}
+      </div>
+    </main>
   );
 }

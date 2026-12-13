@@ -6,7 +6,7 @@ import { ChecklistsService } from './checklists.service';
 
 /**
  * Runs every minute and fires the checklist reset once, at the first tick after local midnight.
- * Daily items roll over every night; weekly items roll over on Monday only.
+ * Daily items roll over every night; weekly items close Sunday midnight after Saturday.
  * The guard makes it idempotent even if the process restarts.
  */
 @Injectable()
@@ -25,9 +25,9 @@ export class ChecklistsScheduler {
     const today = todayKey(s.timezoneOffsetMinutes);
     if (this.lastRun === today) return;
 
-    // The day that just ended, and whether it closed a week (Sunday → Monday rollover).
+    // The day that just ended, and whether Saturday's weekly work should close (Sunday midnight).
     const yesterday = addDays(today, -1);
-    const weekly = weekdayIso(today) === 1 && weekdayIso(yesterday) === 7;
+    const weekly = weekdayIso(today) === 7 && weekdayIso(yesterday) === 6;
     this.lastRun = today;
 
     const daily = await this.svc.resetAllChecklists({ day: yesterday, weekly: false });

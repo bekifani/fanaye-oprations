@@ -16,11 +16,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [loading, user, router]);
 
   if (loading || !user) {
-    return (
-      <div className="content" style={{ maxWidth: 720 }}>
-        <Loading rows={5} />
-      </div>
-    );
+    return <Loading screen />;
   }
   // Suspense is required because Shell reads the ?tab= query with useSearchParams.
   return (

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { LogIn, LogOut, Coffee } from 'lucide-react';
 import { api } from '@/lib/api';
+import { notifyClockChange } from '@/lib/clock';
 import { DIRECTORY_ROLES, COMPANY_ROLES, useAuth } from '@/lib/session';
 import { usePermissions } from '@/lib/permissions';
 import { useData, clean, formValues } from '@/lib/useData';
@@ -34,6 +34,7 @@ export default function AttendancePage() {
     try {
       await api(path, { method: 'POST' });
       toast.success(done);
+      notifyClockChange();
       status.reload();
       mine.reload();
     } catch (e) {
@@ -73,21 +74,7 @@ export default function AttendancePage() {
     <>
       <PageHeader
         title="Attendance"
-        subtitle="Clock in and out, breaks, and team attendance with a full correction trail."
-        actions={
-          tab === 'mine' ? (
-            <>
-              {!clockedIn && <Button icon={<LogIn size={16} />} loading={busy} onClick={() => act('/attendance/clock-in', 'Clocked in')}>Clock in</Button>}
-              {clockedIn && (
-                <>
-                  <Button variant="secondary" icon={<Coffee size={16} />} disabled={busy} onClick={() => act('/attendance/break/start', 'Break started')}>Start break</Button>
-                  <Button variant="secondary" disabled={busy} onClick={() => act('/attendance/break/end', 'Break ended')}>End break</Button>
-                  <Button variant="danger" icon={<LogOut size={16} />} disabled={busy} onClick={() => act('/attendance/clock-out', 'Clocked out')}>Clock out</Button>
-                </>
-              )}
-            </>
-          ) : undefined
-        }
+        subtitle="Clock in and out from the header. Records, breaks and corrections live here."
       />
 
       <div style={{ marginBottom: 12 }}>
@@ -107,7 +94,7 @@ export default function AttendancePage() {
           {status.error && <Alert>{status.error}</Alert>}
           {st && (
             <div style={autoGrid(190)}>
-              <Metric label="Status" value={clockedIn ? 'Clocked in' : 'Not clocked in'} sub={st.record?.clockIn ? `In ${fmtDateTime(st.record.clockIn)}` : undefined} />
+              <Metric label="Status" value={clockedIn ? 'Clocked in' : st.record?.clockOut ? 'Clocked out' : 'Not clocked in'} sub={st.record?.clockIn ? `In ${fmtDateTime(st.record.clockIn)}` : undefined} />
               <Metric label="Worked today" value={fmtMinutes(st.metrics?.workedMinutes ?? st.metrics?.worked ?? 0)} />
               <Metric label="Late today" value={st.metrics?.late ? 'Yes' : 'No'} />
             </div>

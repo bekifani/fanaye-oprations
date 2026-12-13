@@ -141,6 +141,28 @@ async function main() {
     });
   }
 
+  const weeklyItems: Array<[string, string, string]> = [
+    ['Restorch', 'Customer Support', 'Weekly support quality review'],
+    ['Restorch', 'Social Media Editor', 'Weekly content performance review'],
+    ['Restorch', 'Sales Representative', 'Review weekly sales pipeline'],
+    ['Restorch', 'Implementation Specialist', 'Weekly implementation recap'],
+    ['Restorch', 'Marketing & Sales', 'Weekly marketing results review'],
+  ];
+  for (const [proj, position, title] of weeklyItems) {
+    const exists = await prisma.checklistItem.findFirst({ where: { projectId: project[proj].id, position, title } });
+    if (exists) continue;
+    await prisma.checklistItem.create({
+      data: {
+        projectId: project[proj].id,
+        position,
+        title,
+        recurrence: 'WEEKLY',
+        weekdays: '6',
+        priority: 'HIGH',
+      },
+    });
+  }
+
   // KPIs (dynamic definitions)
   const kpis: Array<any> = [
     { position: 'Sales Representative', name: 'Prospects contacted', target: 50, period: 'WEEKLY', unit: 'prospects', aggregation: 'SUM', requiresEvidence: false, assignee: 'arsema@restorch.com' },

@@ -7,6 +7,7 @@ import { usePermissions } from '@/lib/permissions';
 import { useData } from '@/lib/useData';
 import { fmtDateTime, label } from '@/lib/format';
 import { Avatar, Badge, Button, Loading, Modal, StatusBadge, errMsg, useToast } from '@/components/ui';
+import { CoverPicker } from '@/components/cover-upload';
 import { EvidenceSection } from '@/components/evidence';
 
 const STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'BLOCKED', 'DONE', 'SKIPPED'];
@@ -41,6 +42,8 @@ export function TaskDetailModal({
   const [priority, setPriority] = useState('MEDIUM');
   const [assigneeId, setAssigneeId] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [coverColor, setCoverColor] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
   const [comment, setComment] = useState('');
   const [subTitle, setSubTitle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,6 +58,8 @@ export function TaskDetailModal({
     setPriority(t.priority ?? 'MEDIUM');
     setAssigneeId(t.assigneeId ?? '');
     setDueDate(t.dueDate ? String(t.dueDate).slice(0, 10) : '');
+    setCoverColor(t.coverColor ?? '');
+    setCoverUrl(t.coverUrl ?? '');
     setDirty(false);
     setComment('');
     setSubTitle('');
@@ -132,6 +137,21 @@ export function TaskDetailModal({
         task.error ? <p className="small" style={{ color: 'var(--danger)' }}>{task.error}</p> : <Loading rows={5} />
       ) : (
         <div className="stack" style={{ gap: 18 }}>
+          {(coverUrl || coverColor) && (
+            <div
+              aria-hidden
+              style={{
+                height: 140,
+                margin: '-4px -4px 0',
+                borderRadius: 12,
+                backgroundColor: coverColor || 'var(--sunken)',
+                backgroundImage: coverUrl ? `url("${String(coverUrl).replace(/"/g, '%22')}")` : undefined,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }}
+            />
+          )}
+
           {/* header: title + status pill (ClickUp style) */}
           <div className="row wrap" style={{ gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
             <input
@@ -187,6 +207,17 @@ export function TaskDetailModal({
                 {PRIORITIES.map((p) => <option key={p} value={p}>{label(p)}</option>)}
               </select>
             </span>
+          </div>
+
+          <div style={{ padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', background: '#fff' }} className="stack">
+            <strong style={{ fontSize: 13 }}>Cover banner</strong>
+            <CoverPicker
+              coverColor={coverColor}
+              coverUrl={coverUrl}
+              onColor={(c) => { setCoverColor(c); patch({ coverColor: c }); }}
+              onUrl={(url) => { setCoverUrl(url); patch({ coverUrl: url }); }}
+              onClear={() => { setCoverColor(''); setCoverUrl(''); patch({ coverColor: '', coverUrl: '' }); }}
+            />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(250px, 1fr)', gap: 18, alignItems: 'start' }} className="task-detail-grid">

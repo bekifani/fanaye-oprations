@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 
 /** The official Fanaye mark (image). `variant` is kept for API compatibility. */

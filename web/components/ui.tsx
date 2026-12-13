@@ -158,15 +158,35 @@ export function Alert({ tone = 'danger', children }: { tone?: 'danger' | 'info' 
   );
 }
 
-export function Loading({ rows: _rows = 4, label: text = 'Loading…' }: { rows?: number; label?: string }) {
+export function Loading({
+  rows = 4,
+  label: text = 'Loading…',
+  screen,
+}: {
+  rows?: number;
+  label?: string;
+  screen?: boolean;
+}) {
+  const compact = !screen && rows <= 3;
   return (
-    <div className="loader-wrap" role="status" aria-busy="true" aria-label={text}>
-      <div className="loader-orbit" aria-hidden>
-        <span className="loader-ring" />
-        <span className="loader-ring loader-ring-inner" />
-        <span className="loader-dot" />
+    <div
+      className={cx('ripple-stage', compact && 'ripple-stage-compact', screen && 'ripple-stage-screen')}
+      role="status"
+      aria-busy="true"
+      aria-label={text}
+    >
+      <div className="ripple-loader" aria-hidden>
+        <div className="ripple-box ripple-box-core">
+          <div className="ripple-logo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/fanaye.png" alt="" />
+          </div>
+        </div>
+        <div className="ripple-box" />
+        <div className="ripple-box" />
+        <div className="ripple-box" />
+        <div className="ripple-box" />
       </div>
-      <span className="loader-label">{text}</span>
     </div>
   );
 }
@@ -288,6 +308,7 @@ export function Modal({
   children,
   footer,
   width = 560,
+  persist,
 }: {
   open: boolean;
   title: string;
@@ -295,13 +316,14 @@ export function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
   width?: number;
+  persist?: boolean;
 }) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || persist) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, onClose, persist]);
   if (!open) return null;
   // Portal to <body>: ancestors with transforms (the page's rise animation) would otherwise
   // become the containing block for the fixed backdrop and push the dialog off-screen.
@@ -309,7 +331,7 @@ export function Modal({
     <div
       className="modal-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (!persist && e.target === e.currentTarget) onClose();
       }}
     >
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={{ maxWidth: width }}>

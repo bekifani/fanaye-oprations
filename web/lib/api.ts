@@ -41,19 +41,25 @@ export function setTokens(accessToken: string | null, refreshToken: string | nul
 let refreshing: Promise<boolean> | null = null;
 
 async function refreshAccessToken(): Promise<boolean> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
+  const startedWith = getRefreshToken();
+  if (!startedWith) return false;
   if (!refreshing) {
     refreshing = (async () => {
       try {
         const res = await fetch(API_URL + '/auth/refresh', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken }),
+          body: JSON.stringify({ refreshToken: startedWith }),
           credentials: 'include',
         });
-        if (!res.ok) return false;
+        if (!res.ok) {
+          // Another tab may have rotated the token while this request was in flight.
+          const now = getRefreshToken();
+          return !!now && now !== startedWith;
+        }
         const data = await res.json();
+        const now = getRefreshToken();
+        if (now && now !== startedWith && now !== data.refreshToken) return true;
         setTokens(data.accessToken, data.refreshToken);
         return true;
       } catch {

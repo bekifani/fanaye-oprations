@@ -21,6 +21,7 @@ import { ReportsModule } from './reports/reports.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { FinanceModule } from './finance/finance.module';
 import { NotesModule } from './notes/notes.module';
+import { FilesModule } from './files/files.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { NotesModule } from './notes/notes.module';
     PermissionsModule,
     FinanceModule,
     NotesModule,
+    FilesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

@@ -1,0 +1,29 @@
+{
+  "id": "/",
+  "name": "Fanaye Operations",
+  "short_name": "Fanaye Ops",
+  "description": "Clock in, tasks, checklists and KPIs for Fanaye teams.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0d3a2b",
+  "theme_color": "#0d3a2b",
+  "lang": "en",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/fanaye.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/fanaye.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

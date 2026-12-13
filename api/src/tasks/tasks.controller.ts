@@ -1,6 +1,7 @@
 import { RequirePermission } from '../common/decorators';
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { IsArray, IsBoolean, IsEnum, IsOptional, IsString, MinLength, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import { Priority, TaskStatus } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/decorators';
 import { TasksService } from './tasks.service';
@@ -11,6 +12,9 @@ class CreateTaskDto {
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsEnum(Priority) priority?: Priority;
   @IsOptional() @IsEnum(TaskStatus) status?: TaskStatus;
+  @IsOptional() @IsString() boardLane?: string | null;
+  @IsOptional() @IsString() coverColor?: string | null;
+  @IsOptional() @IsString() coverUrl?: string | null;
   @IsOptional() @IsString() position?: string;
   @IsOptional() @IsString() dueDate?: string;
   @IsOptional() @IsString() assigneeId?: string;
@@ -22,6 +26,9 @@ class UpdateTaskDto {
   @IsOptional() @IsString() description?: string;
   @IsOptional() @IsEnum(Priority) priority?: Priority;
   @IsOptional() @IsEnum(TaskStatus) status?: TaskStatus;
+  @IsOptional() @IsString() boardLane?: string | null;
+  @IsOptional() @IsString() coverColor?: string | null;
+  @IsOptional() @IsString() coverUrl?: string | null;
   @IsOptional() @IsString() position?: string;
   @IsOptional() @IsString() dueDate?: string;
   @IsOptional() @IsString() assigneeId?: string;
@@ -29,6 +36,28 @@ class UpdateTaskDto {
 
 class CommentDto {
   @IsString() @MinLength(1) body: string;
+}
+
+class BoardColumnDto {
+  @IsString() key: string;
+  @IsString() @MinLength(1) name: string;
+  @IsOptional() @IsBoolean() system?: boolean;
+  @IsOptional() @IsBoolean() hidden?: boolean;
+}
+
+class PutBoardColumnsDto {
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BoardColumnDto)
+  columns: BoardColumnDto[];
+}
+
+class CreateBoardColumnDto {
+  @IsString() @MinLength(1) name: string;
+}
+
+class RenameBoardColumnDto {
+  @IsString() @MinLength(1) name: string;
 }
 
 @RequirePermission('page.tasks')
@@ -54,6 +83,31 @@ export class TasksController {
       overdue: overdue === 'true',
       dueOn: dueOn || undefined,
     });
+  }
+
+  @Get('board-columns')
+  boardColumns() {
+    return this.svc.listBoardColumns();
+  }
+
+  @Put('board-columns')
+  putBoardColumns(@CurrentUser() user: AuthUser, @Body() dto: PutBoardColumnsDto) {
+    return this.svc.putBoardColumns(user, dto.columns);
+  }
+
+  @Post('board-columns')
+  createBoardColumn(@CurrentUser() user: AuthUser, @Body() dto: CreateBoardColumnDto) {
+    return this.svc.createBoardColumn(user, dto.name);
+  }
+
+  @Patch('board-columns/:key')
+  renameBoardColumn(@CurrentUser() user: AuthUser, @Param('key') key: string, @Body() dto: RenameBoardColumnDto) {
+    return this.svc.renameBoardColumn(user, key, dto.name);
+  }
+
+  @Delete('board-columns/:key')
+  removeBoardColumn(@CurrentUser() user: AuthUser, @Param('key') key: string) {
+    return this.svc.removeBoardColumn(user, key);
   }
 
   @Post()

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'crypto';
 import * as bcrypt from 'bcryptjs';
@@ -18,14 +18,20 @@ const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const REFRESH_TTL_SHORT_MS = 7 * 24 * 60 * 60 * 1000;
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+/** A second tab may rotate the same refresh token a moment later. That is not theft. */
+const REUSE_GRACE_MS = 30_000;
+const MAX_PASSWORD = 128;
 
 @Injectable()
 export class AuthService {
   constructor(private prisma: PrismaService, private jwt: JwtService, private activity: ActivityService) {}
 
   /** Issues a 15-minute access token plus a rotating refresh token stored (hashed) in the database. */
-  private async issueTokens(employee: { id: string; role: any }, opts: { remember?: boolean; userAgent?: string; ip?: string } = {}) {
-    const accessToken = await this.jwt.signAsync({ sub: employee.id, role: employee.role }, { expiresIn: ACCESS_TOKEN_TTL });
+  private async issueTokens(employee: { id: string; role: any; tokenVersion?: number }, opts: { remember?: boolean; userAgent?: string; ip?: string } = {}) {
+    const accessToken = await this.jwt.signAsync(
+      { sub: employee.id, role: employee.role, tv: employee.tokenVersion ?? 0 },
+      { expiresIn: ACCESS_TOKEN_TTL },
+    );
     const refreshToken = randomBytes(48).toString('base64url');
     const expiresAt = new Date(Date.now() + (opts.remember === false ? REFRESH_TTL_SHORT_MS : REFRESH_TTL_MS));
     await this.prisma.refreshSession.create({
@@ -68,11 +74,7 @@ export class AuthService {
     });
     if (!row) throw new UnauthorizedException('Your session has expired. Please sign in again.');
     if (row.revokedAt) {
-      // Reuse of a rotated token: revoke every session for this employee.
-      await this.prisma.refreshSession.updateMany({
-        where: { employeeId: row.employeeId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      if (Date.now() - row.revokedAt.getTime() > REUSE_GRACE_MS) await this.revokeAll(row.employeeId);
       throw new UnauthorizedException('Your session was ended for security. Please sign in again.');
     }
     if (row.expiresAt < new Date()) throw new UnauthorizedException('Your session has expired. Please sign in again.');
@@ -80,12 +82,28 @@ export class AuthService {
       throw new UnauthorizedException('This account is not active. Contact HR.');
     }
 
-    const tokens = await this.issueTokens(row.employee, meta);
-    await this.prisma.refreshSession.update({
-      where: { id: row.id },
+    // Claim the token first so two refreshes cannot both succeed.
+    const claimed = await this.prisma.refreshSession.updateMany({
+      where: { id: row.id, revokedAt: null, expiresAt: { gt: new Date() } },
       data: { revokedAt: new Date(), lastUsedAt: new Date() },
     });
-    return tokens;
+    if (claimed.count === 0) {
+      const again = await this.prisma.refreshSession.findUnique({ where: { id: row.id } });
+      if (again?.revokedAt && Date.now() - again.revokedAt.getTime() > REUSE_GRACE_MS) {
+        await this.revokeAll(row.employeeId);
+      }
+      throw new UnauthorizedException('Your session was ended for security. Please sign in again.');
+    }
+
+    const remembered = row.expiresAt.getTime() - row.createdAt.getTime() > REFRESH_TTL_SHORT_MS + 60_000;
+    return this.issueTokens(row.employee, { ...meta, remember: remembered });
+  }
+
+  private async revokeAll(employeeId: string) {
+    await this.prisma.refreshSession.updateMany({
+      where: { employeeId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
   }
 
   /** Ends this session (logout). Other devices are unaffected. */
@@ -108,19 +126,73 @@ export class AuthService {
     return publicEmployee(e);
   }
 
+  private assertPassword(next: string) {
+    if (!next || next.length < 8) throw new BadRequestException('Use at least 8 characters');
+    if (next.length > MAX_PASSWORD) throw new BadRequestException('Password is too long');
+  }
+
+  /** New password, then every access and refresh token for this person stops working. */
+  private async replacePassword(employeeId: string, next: string) {
+    this.assertPassword(next);
+    await this.prisma.employee.update({
+      where: { id: employeeId },
+      data: { passwordHash: await bcrypt.hash(next, 10), tokenVersion: { increment: 1 } },
+    });
+    await this.revokeAll(employeeId);
+  }
+
   async changePassword(userId: string, current: string, next: string) {
     const e = await this.prisma.employee.findUnique({ where: { id: userId } });
     if (!e) throw new NotFoundException('Account not found');
     if (!(await bcrypt.compare(current, e.passwordHash))) {
       throw new BadRequestException('Your current password is incorrect');
     }
-    await this.prisma.employee.update({
-      where: { id: userId },
-      data: { passwordHash: await bcrypt.hash(next, 10) },
-    });
-    // Changing a password ends every other session.
-    await this.prisma.refreshSession.updateMany({ where: { employeeId: userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await this.replacePassword(userId, next);
     await this.activity.log({ actorId: userId, subjectId: userId, type: 'PASSWORD_CHANGED', summary: 'Changed password' });
+    return { ok: true };
+  }
+
+  /** Admin sets a new password. The person must sign in again on every device. */
+  async adminResetPassword(actor: { sub: string; role: string }, employeeId: string, next: string) {
+    if (actor.sub === employeeId) {
+      throw new ForbiddenException('Use change password for your own account');
+    }
+    const target = await this.prisma.employee.findUnique({ where: { id: employeeId } });
+    if (!target) throw new NotFoundException('Employee not found');
+    const privileged = target.role === 'SUPER_ADMIN' || target.role === 'ADMIN';
+    if (privileged && actor.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only a super administrator can reset an administrator password');
+    }
+    await this.replacePassword(employeeId, next);
+    await this.activity.log({
+      actorId: actor.sub,
+      subjectId: employeeId,
+      type: 'PASSWORD_RESET',
+      summary: `Reset password for ${target.fullName}`,
+    });
+    return { ok: true };
+  }
+
+  async listSessions(employeeId: string) {
+    const rows = await this.prisma.refreshSession.findMany({
+      where: { employeeId, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { lastUsedAt: 'desc' },
+      select: { id: true, userAgent: true, ip: true, createdAt: true, lastUsedAt: true, expiresAt: true },
+    });
+    return rows;
+  }
+
+  async revokeSessions(actorId: string, employeeId: string) {
+    const target = await this.prisma.employee.findUnique({ where: { id: employeeId }, select: { id: true, fullName: true } });
+    if (!target) throw new NotFoundException('Employee not found');
+    await this.prisma.employee.update({ where: { id: employeeId }, data: { tokenVersion: { increment: 1 } } });
+    await this.revokeAll(employeeId);
+    await this.activity.log({
+      actorId,
+      subjectId: employeeId,
+      type: 'SESSIONS_REVOKED',
+      summary: `Signed ${target.fullName} out of every device`,
+    });
     return { ok: true };
   }
 }

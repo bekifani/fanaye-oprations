@@ -1,30 +1,40 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Calendar, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Flag, LayoutGrid, List, MessageSquare, Plus, Search, User, X } from 'lucide-react';
+import { Calendar, Check, CheckCircle2, CheckSquare, ChevronDown, ChevronRight, CircleDashed, Flag, LayoutGrid, List, MessageSquare, Plus, Search, User, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { DIRECTORY_ROLES, useAuth, useProjects } from '@/lib/session';
+import { useClock } from '@/lib/clock';
 import { usePermissions } from '@/lib/permissions';
 import { useData, clean, formValues } from '@/lib/useData';
 import { query, isoDate } from '@/lib/query';
 import { fmtDateTime, label } from '@/lib/format';
 import { BOARD_TO_CHECK, CHECK_TO_BOARD, ensureCompletion } from '@/lib/checklist';
 import { scheduleText } from '@/components/WeekdayPicker';
+import { CoverPicker } from '@/components/cover-upload';
 import { EvidenceDialog } from '@/components/evidence';
 import { TaskDetailModal } from '@/components/task-detail-modal';
 import { Alert, Avatar, Button, EmptyState, Field, Loading, Modal, PageHeader, StatusBadge, Tabs, errMsg, useToast } from '@/components/ui';
 
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
-/** Board columns, in order. Checklist items use the same columns. */
-const TASK_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'BLOCKED', 'DONE', 'SKIPPED'];
+/** Built-in status columns. Checklist items only live on these. */
+const TASK_STATUSES = ['NOT_STARTED', 'IN_PROGRESS', 'BLOCKED', 'DONE', 'SKIPPED'] as const;
+const SYSTEM_STATUS = new Set<string>(TASK_STATUSES);
 
 type Scope = 'mine' | 'all';
+type BoardColumn = { key: string; name: string; system?: boolean };
+
+function columnOf(card: any) {
+  if (card.kind === 'check') return card.status;
+  return card.task.boardLane || card.task.status;
+}
 
 export default function TasksPage() {
   const { user } = useAuth();
   const { can } = usePermissions();
   const { selected, projects } = useProjects();
   const toast = useToast();
+  const clock = useClock();
   const [view, setView] = useState<'board' | 'list'>('list');
   const [scope, setScope] = useState<Scope>('mine');
   const [search, setSearch] = useState('');
@@ -33,19 +43,28 @@ export default function TasksPage() {
   const [date, setDate] = useState('');
   const checklistDay = date || isoDate(0);
   const [creating, setCreating] = useState(false);
+  const [createDefaults, setCreateDefaults] = useState<{ status?: string; boardLane?: string | null }>({});
   const [busy, setBusy] = useState(false);
   const [createdCount, setCreatedCount] = useState(0);
   const [formKey, setFormKey] = useState(0);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selecting, setSelecting] = useState(false);
   const [overCol, setOverCol] = useState<string | null>(null);
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [evid, setEvid] = useState<{ row: any; refId: string } | null>(null);
+  const [addingColumn, setAddingColumn] = useState(false);
+  const [newColumnName, setNewColumnName] = useState('');
+  const canManageBoard = can('settings.manage') || can('projects.manage_all');
 
   const projectId = selected !== 'company' ? selected : undefined;
   const tasks = useData<any[]>(`/tasks${query({ projectId, dueOn: date || undefined, mine: scope === 'mine' ? 'true' : undefined })}`);
   const dayChecklist = useData<any>(projectId ? `/checklists/my${query({ projectId, date: checklistDay })}` : null);
   const people = useData<any[]>(user && can('page.employees') ? '/employees' : null);
+  const boardCols = useData<BoardColumn[]>('/tasks/board-columns');
+  const columns: BoardColumn[] = boardCols.data?.length
+    ? boardCols.data
+    : TASK_STATUSES.map((key) => ({ key, name: label(key), system: true }));
 
   // Board cards: tasks, plus the signed-in user's checklist items for the day.
   const q = search.trim().toLowerCase();
@@ -60,19 +79,27 @@ export default function TasksPage() {
   }));
   const cards = [...checkCards, ...taskCards];
   const liveEvidence = evid ? checkRows.find((r: any) => r.item.id === evid.row.item.id) : null;
+  const colName = (key: string) => columns.find((c) => c.key === key)?.name ?? label(key);
 
   async function onCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     try {
       const v = clean(formValues(e));
-      const { recurrence, ...rest } = v as Record<string, any>;
+      const { recurrence, boardLane, ...rest } = v as Record<string, any>;
+      const body = {
+        ...rest,
+        boardLane: boardLane || null,
+        coverColor: rest.coverColor || null,
+        coverUrl: rest.coverUrl || null,
+      };
       if (recurrence && recurrence !== 'NONE') {
         // Recurring: create a template; a task instance is generated each due day and kept for tracking.
-        await api<any>('/task-templates', { method: 'POST', body: { ...rest, recurrence } });
+        const { coverColor: _c, coverUrl: _u, boardLane: _b, ...tpl } = body;
+        await api<any>('/task-templates', { method: 'POST', body: { ...tpl, recurrence } });
         toast.success('Recurring task created');
       } else {
-        await api<any>('/tasks', { method: 'POST', body: rest });
+        await api<any>('/tasks', { method: 'POST', body });
         toast.success('Task created');
       }
       setCreatedCount((n) => n + 1);
@@ -87,29 +114,64 @@ export default function TasksPage() {
     }
   }
 
-  function openCreate() {
+  function openCreate(defaults?: { status?: string; boardLane?: string | null }) {
+    setCreateDefaults(defaults ?? {});
     setCreatedCount(0);
     setFormKey((k) => k + 1);
     setCreating(true);
   }
 
+  function openCreateInColumn(columnKey: string) {
+    if (SYSTEM_STATUS.has(columnKey)) openCreate({ status: columnKey, boardLane: null });
+    else openCreate({ status: 'NOT_STARTED', boardLane: columnKey });
+  }
+
   /** Moves a card to another column. Tasks are PATCHed; checklist items record a completion. */
-  async function moveCard(card: any, status: string) {
-    if (card.status === status) return;
+  async function moveCard(card: any, columnKey: string) {
+    if (columnOf(card) === columnKey) return;
+    if (!clock.clockedIn) {
+      toast.error('Clock in before you progress work');
+      return;
+    }
     try {
       if (card.kind === 'task') {
-        await api(`/tasks/${card.task.id}`, { method: 'PATCH', body: { status } });
+        if (SYSTEM_STATUS.has(columnKey)) {
+          await api(`/tasks/${card.task.id}`, { method: 'PATCH', body: { status: columnKey, boardLane: null } });
+        } else {
+          await api(`/tasks/${card.task.id}`, { method: 'PATCH', body: { boardLane: columnKey } });
+        }
       } else {
+        if (!SYSTEM_STATUS.has(columnKey)) {
+          toast.error('Checklist items stay on status columns');
+          return;
+        }
         await api('/checklists/completions', {
           method: 'POST',
-          body: { checklistItemId: card.row.item.id, date: checklistDay, status: BOARD_TO_CHECK[status] },
+          body: { checklistItemId: card.row.item.id, date: checklistDay, status: BOARD_TO_CHECK[columnKey] },
         });
       }
-      toast.success(`Moved to ${label(status)}`);
+      toast.success(`Moved to ${colName(columnKey)}`);
       tasks.reload();
       dayChecklist.reload();
     } catch (err) {
       toast.error(errMsg(err));
+    }
+  }
+
+  async function addCustomColumn() {
+    const name = newColumnName.trim();
+    if (!name) return;
+    setBusy(true);
+    try {
+      await api('/tasks/board-columns', { method: 'POST', body: { name } });
+      toast.success('Column added');
+      setNewColumnName('');
+      setAddingColumn(false);
+      boardCols.reload();
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -123,11 +185,11 @@ export default function TasksPage() {
     }
   }
 
-  function dropOn(status: string) {
+  function dropOn(columnKey: string) {
     const card = cards.find((c) => c.key === dragKey);
     setDragKey(null);
     setOverCol(null);
-    if (card) moveCard(card, status);
+    if (card) moveCard(card, columnKey);
   }
 
   // Deep link: notifications / dashboard open /tasks?task=<id> in the modal.
@@ -140,6 +202,16 @@ export default function TasksPage() {
   useEffect(() => {
     setSelectedIds(new Set());
   }, [scope, date, projectId, search, view]);
+
+  function setSelectMode(on: boolean) {
+    setSelecting(on);
+    if (!on) setSelectedIds(new Set());
+  }
+
+  function toggleDone(task: any) {
+    const next = task.status === 'DONE' ? 'NOT_STARTED' : 'DONE';
+    moveCard({ kind: 'task', key: `task:${task.id}`, status: task.status, task }, next);
+  }
 
   function toggleSelected(id: string) {
     setSelectedIds((prev) => {
@@ -160,6 +232,10 @@ export default function TasksPage() {
   }
 
   async function bulkSetStatus(status: string) {
+    if (!clock.clockedIn) {
+      toast.error('Clock in before you progress work');
+      return;
+    }
     const targets = filteredTasks.filter((t: any) => selectedIds.has(t.id) && t.status !== status);
     if (!targets.length) return;
     let ok = 0;
@@ -181,8 +257,12 @@ export default function TasksPage() {
     <>
       <PageHeader
         title="Tasks"
-        subtitle="Your tasks and checklist items. Move cards across the board as the work progresses."
-        actions={<Button icon={<Plus size={16} />} onClick={openCreate}>New task</Button>}
+        subtitle={
+          clock.weekly?.isToday
+            ? 'Saturday is weekly work day — daily and weekly items are both on the board.'
+            : 'Your tasks and checklist items. Clock in, then move work from to-do to in progress.'
+        }
+        actions={<Button icon={<Plus size={16} />} onClick={() => openCreate()}>New task</Button>}
       />
 
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 14, gap: 12 }}>
@@ -261,6 +341,14 @@ export default function TasksPage() {
           </div>
           <Button
             size="sm"
+            variant={selecting ? 'primary' : 'ghost'}
+            icon={<CheckSquare size={14} />}
+            onClick={() => setSelectMode(!selecting)}
+          >
+            {selecting ? 'Selecting' : 'Select'}
+          </Button>
+          <Button
+            size="sm"
             variant={showClosed ? 'secondary' : 'ghost'}
             icon={<CheckCircle2 size={14} />}
             onClick={() => setShowClosed((v) => !v)}
@@ -312,7 +400,7 @@ export default function TasksPage() {
           </span>
           <span style={{ width: 1, height: 20, background: 'rgba(255,255,255,0.14)' }} />
           <span className="row wrap" style={{ gap: 4 }}>
-            <span className="small" style={{ opacity: 0.6, marginRight: 4 }}>Set status</span>
+            <span className="small" style={{ opacity: 0.6, marginRight: 4 }}>Move to</span>
             {TASK_STATUSES.map((s) => (
               <button
                 key={s}
@@ -342,30 +430,48 @@ export default function TasksPage() {
       {(tasks.loading && !tasks.data) ? (
         <Loading rows={5} />
       ) : view === 'board' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${TASK_STATUSES.length}, minmax(210px, 1fr))`, gap: 12, overflowX: 'auto', alignItems: 'start' }}>
-          {TASK_STATUSES.map((status) => {
-            const column = cards.filter((c) => c.status === status);
+        <div
+          style={{
+            display: 'flex',
+            gap: 12,
+            overflowX: 'auto',
+            alignItems: 'stretch',
+            paddingBottom: 8,
+            height: 'calc(100vh - 280px)',
+            minHeight: 420,
+          }}
+        >
+          {columns.map((col) => {
+            const column = cards.filter((c) => columnOf(c) === col.key);
+            const isSystem = SYSTEM_STATUS.has(col.key);
             return (
               <div
-                key={status}
-                onDragOver={(e) => { e.preventDefault(); setOverCol(status); }}
-                onDragLeave={() => setOverCol((c) => (c === status ? null : c))}
+                key={col.key}
+                onDragOver={(e) => { e.preventDefault(); setOverCol(col.key); }}
+                onDragLeave={() => setOverCol((c) => (c === col.key ? null : c))}
                 onDrop={(e) => {
                   e.preventDefault();
-                  dropOn(status);
+                  dropOn(col.key);
                 }}
                 style={{
-                  background: overCol === status ? 'var(--sage)' : 'var(--sunken)',
+                  background: overCol === col.key ? 'var(--sage)' : 'var(--sunken)',
                   borderRadius: 14,
                   padding: 10,
-                  minHeight: 260,
-                  border: overCol === status ? '1.5px dashed var(--forest-2)' : '1px solid var(--border)',
+                  width: 260,
+                  minWidth: 260,
+                  flexShrink: 0,
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  border: overCol === col.key ? '1.5px dashed var(--forest-2)' : '1px solid var(--border)',
                   transition: 'all 0.15s ease',
                 }}
               >
-                <div className="row between" style={{ padding: '4px 4px 10px' }}>
-                  <span className="row" style={{ gap: 8 }}>
-                    <StatusBadge status={status} />
+                <div className="row between" style={{ padding: '4px 4px 10px', flexShrink: 0 }}>
+                  <span className="row" style={{ gap: 8, minWidth: 0 }}>
+                    {isSystem ? <StatusBadge status={col.key} /> : (
+                      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink)' }}>{col.name}</span>
+                    )}
                     <span
                       className="small"
                       style={{ minWidth: 20, textAlign: 'center', padding: '1px 7px', borderRadius: 999, background: '#fff', border: '1px solid var(--border)', fontWeight: 600 }}
@@ -375,23 +481,41 @@ export default function TasksPage() {
                   </span>
                   <button
                     type="button"
-                    aria-label={`Add task to ${label(status)}`}
-                    onClick={openCreate}
+                    aria-label={`Add task to ${col.name}`}
+                    onClick={() => openCreateInColumn(col.key)}
                     className="icon-btn"
                     style={{ display: 'inline-grid', placeItems: 'center' }}
                   >
                     <Plus size={15} />
                   </button>
                 </div>
-                <div className="stack" style={{ gap: 8 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    flex: 1,
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    overflowX: 'hidden',
+                    paddingRight: 2,
+                    alignContent: 'flex-start',
+                  }}
+                >
                   {column.length === 0 && <span className="small faint" style={{ padding: 4 }}>Drop cards here</span>}
                   {column.map((card) => (
                     <BoardCard
                       key={card.key}
                       card={card}
+                      columns={columns}
                       dragging={dragKey === card.key}
-                      selected={card.kind === 'task' && selectedIds.has(card.task.id)}
-                      onToggleSelect={card.kind === 'task' ? () => toggleSelected(card.task.id) : undefined}
+                      selected={card.kind === 'task' && selecting && selectedIds.has(card.task.id)}
+                      onToggleCheck={
+                        card.kind === 'task'
+                          ? () => (selecting ? toggleSelected(card.task.id) : toggleDone(card.task))
+                          : undefined
+                      }
+                      checkMeansDone={!selecting}
                       onDragStart={() => setDragKey(card.key)}
                       onDragEnd={() => { setDragKey(null); setOverCol(null); }}
                       onOpen={() => card.kind === 'task' && setDetailId(card.task.id)}
@@ -400,21 +524,114 @@ export default function TasksPage() {
                     />
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => openCreateInColumn(col.key)}
+                  className="row"
+                  style={{
+                    flexShrink: 0,
+                    marginTop: 8,
+                    gap: 8,
+                    width: '100%',
+                    padding: '9px 10px',
+                    borderRadius: 10,
+                    border: '1px dashed var(--border-strong)',
+                    background: 'transparent',
+                    color: 'var(--muted)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    transition: 'background 0.15s ease, color 0.15s ease, border-color 0.15s ease',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = '#fff';
+                    e.currentTarget.style.color = 'var(--ink)';
+                    e.currentTarget.style.borderColor = 'var(--forest-2)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent';
+                    e.currentTarget.style.color = 'var(--muted)';
+                    e.currentTarget.style.borderColor = 'var(--border-strong)';
+                  }}
+                >
+                  <Plus size={15} /> Add card
+                </button>
               </div>
             );
           })}
+
+          {canManageBoard && (
+            <div
+              style={{
+                width: 220,
+                minWidth: 220,
+                flexShrink: 0,
+                borderRadius: 14,
+                border: '1px dashed var(--border-strong)',
+                background: 'transparent',
+                padding: 12,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-start',
+                height: 'fit-content',
+              }}
+            >
+              {addingColumn ? (
+                <div className="stack" style={{ gap: 8 }}>
+                  <input
+                    className="input"
+                    autoFocus
+                    value={newColumnName}
+                    onChange={(e) => setNewColumnName(e.target.value)}
+                    placeholder="Column name"
+                    aria-label="New column name"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') { e.preventDefault(); addCustomColumn(); }
+                      if (e.key === 'Escape') { setAddingColumn(false); setNewColumnName(''); }
+                    }}
+                  />
+                  <div className="row" style={{ gap: 6 }}>
+                    <Button size="sm" loading={busy} onClick={addCustomColumn}>Add</Button>
+                    <Button size="sm" variant="ghost" onClick={() => { setAddingColumn(false); setNewColumnName(''); }}>Cancel</Button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingColumn(true)}
+                  className="row"
+                  style={{
+                    gap: 8,
+                    width: '100%',
+                    padding: '12px 10px',
+                    border: 0,
+                    background: 'transparent',
+                    color: 'var(--muted)',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    borderRadius: 10,
+                  }}
+                >
+                  <Plus size={15} /> Add column
+                </button>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         <ClickUpListView
           tasks={filteredTasks}
           scope={scope}
           showClosed={showClosed}
+          selecting={selecting}
           selectedIds={selectedIds}
-          onToggle={toggleSelected}
+          onToggleSelect={toggleSelected}
           onToggleGroup={toggleGroup}
+          onToggleDone={toggleDone}
           onOpen={(id) => setDetailId(id)}
           onStatusChange={(t, nextStatus) => moveCard({ kind: 'task', key: `t:${t.id}`, status: t.status, task: t }, nextStatus)}
-          onAddTask={openCreate}
+          onAddTask={() => openCreate()}
         />
       )}
 
@@ -445,7 +662,16 @@ export default function TasksPage() {
           </>
         }
       >
-        <TaskForm key={formKey} id="task-form" onSubmit={onCreate} projects={projects} people={people.data ?? []} selected={selected} />
+        <TaskForm
+          key={formKey}
+          id="task-form"
+          onSubmit={onCreate}
+          projects={projects}
+          people={people.data ?? []}
+          selected={selected}
+          defaultStatus={createDefaults.status ?? 'NOT_STARTED'}
+          defaultBoardLane={createDefaults.boardLane ?? ''}
+        />
       </Modal>
 
       <TaskDetailModal
@@ -459,17 +685,17 @@ export default function TasksPage() {
   );
 }
 
-/** Round checkbox — checks the box to select; the box itself also marks Done via the status pill. */
-function TaskCheck({ checked, onToggle, done, labelText }: { checked: boolean; onToggle?: () => void; done?: boolean; labelText: string }) {
-  const filled = checked || done;
+/** Round checkbox — complete a task. In Select mode it selects the row instead. */
+function TaskCheck({ checked, onToggle, done, labelText, selectMode }: { checked: boolean; onToggle?: () => void; done?: boolean; labelText: string; selectMode?: boolean }) {
+  const filled = selectMode ? checked : !!done;
   return (
     <button
       type="button"
-      aria-label={checked ? `Deselect ${labelText}` : `Select ${labelText}`}
-      aria-pressed={checked}
+      aria-label={selectMode ? (checked ? `Deselect ${labelText}` : `Select ${labelText}`) : (done ? `Reopen ${labelText}` : `Mark ${labelText} done`)}
+      aria-pressed={filled}
       onClick={(e) => { e.stopPropagation(); onToggle?.(); }}
       style={{
-        width: 20, height: 20, borderRadius: '50%', flexShrink: 0,
+        width: 20, height: 20, borderRadius: selectMode ? 6 : '50%', flexShrink: 0,
         display: 'inline-grid', placeItems: 'center', cursor: onToggle ? 'pointer' : 'default',
         border: filled ? '2px solid var(--forest)' : '2px solid var(--border-strong)',
         background: filled ? 'var(--forest)' : '#fff', color: '#fff',
@@ -485,9 +711,11 @@ const PRIORITY_BAR: Record<string, string> = { URGENT: 'var(--danger)', HIGH: '#
 
 function BoardCard({
   card,
+  columns,
   dragging,
   selected,
-  onToggleSelect,
+  onToggleCheck,
+  checkMeansDone,
   onDragStart,
   onDragEnd,
   onOpen,
@@ -495,9 +723,11 @@ function BoardCard({
   onEvidence,
 }: {
   card: any;
+  columns: BoardColumn[];
   dragging?: boolean;
   selected?: boolean;
-  onToggleSelect?: () => void;
+  onToggleCheck?: () => void;
+  checkMeansDone?: boolean;
   onDragStart: () => void;
   onDragEnd: () => void;
   onOpen: () => void;
@@ -510,6 +740,13 @@ function BoardCard({
   const done = card.status === 'DONE';
   const overdue = !isCheck && card.task.dueDate && !done && card.status !== 'SKIPPED' && new Date(card.task.dueDate).getTime() < Date.now();
   const comments = !isCheck ? card.task._count?.comments ?? 0 : 0;
+  const coverUrl = !isCheck ? card.task.coverUrl : null;
+  const coverColor = !isCheck ? card.task.coverColor : null;
+  const currentCol = columnOf(card);
+  const moveOptions = isCheck
+    ? TASK_STATUSES.map((s) => ({ key: s, name: label(s) }))
+    : columns.map((c) => ({ key: c.key, name: c.name }));
+  const hasCover = !!(coverUrl || coverColor);
   return (
     <div
       draggable
@@ -518,7 +755,9 @@ function BoardCard({
       onClick={onOpen}
       className="card"
       style={{
-        padding: 12,
+        flexShrink: 0,
+        padding: hasCover ? 0 : 12,
+        overflow: 'hidden',
         cursor: isCheck ? 'grab' : 'pointer',
         borderLeft: `3px solid ${isCheck ? 'var(--gold)' : (PRIORITY_BAR[card.task?.priority] ?? 'transparent')}`,
         borderColor: selected ? 'var(--forest)' : undefined,
@@ -530,49 +769,74 @@ function BoardCard({
       onMouseEnter={(e) => { if (!dragging) { e.currentTarget.style.boxShadow = selected ? '0 0 0 2px var(--forest), 0 8px 20px rgba(19,32,26,0.14)' : '0 6px 18px rgba(19,32,26,0.10)'; e.currentTarget.style.transform = 'translateY(-1px)'; } }}
       onMouseLeave={(e) => { e.currentTarget.style.boxShadow = dragging ? '0 14px 30px rgba(19,32,26,0.22)' : selected ? '0 0 0 2px var(--forest), 0 6px 18px rgba(19,32,26,0.12)' : '0 1px 2px rgba(19,32,26,0.06)'; e.currentTarget.style.transform = dragging ? 'rotate(1.2deg)' : 'none'; }}
     >
-      <div className="row" style={{ gap: 8, alignItems: 'flex-start', marginBottom: 4 }}>
-        {!isCheck && <span style={{ marginTop: 1 }}><TaskCheck checked={!!selected} done={done} onToggle={onToggleSelect} labelText={title} /></span>}
-        <div style={{ fontWeight: 550, textDecoration: done ? 'line-through' : undefined, color: done ? 'var(--muted)' : undefined, flex: 1, minWidth: 0 }}>{title}</div>
-        {isCheck && <Avatar name="You" size="xs" />}
-      </div>
-      {isCheck ? (
-        <div className="small muted" style={{ marginLeft: 28 }}>
-          Checklist · {card.row.item.position}
-          <div className="faint">{scheduleText(card.row.item.recurrence, card.row.item.weekdays)}{card.row.item.dueTime ? ` · due ${card.row.item.dueTime}` : ''}</div>
-          {card.row.overdue && card.row.status === 'PENDING' && <div style={{ color: 'var(--danger)', fontWeight: 600 }}>Overdue</div>}
-        </div>
-      ) : (
-        <div className="small muted" style={{ marginLeft: 28 }}>{card.task.project?.name ?? ''}</div>
+      {hasCover && (
+        <div
+          aria-hidden
+          style={{
+            height: 72,
+            backgroundColor: coverColor || 'var(--sunken)',
+            backgroundImage: coverUrl ? `url("${String(coverUrl).replace(/"/g, '%22')}")` : undefined,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            borderBottom: '1px solid var(--border)',
+          }}
+        />
       )}
-      <div className="row between small" style={{ marginTop: 8, marginLeft: isCheck ? 0 : 28 }}>
-        {isCheck ? <StatusBadge status={card.row.item.priority} /> : <StatusBadge status={card.task.priority} />}
-        {!isCheck && (card.task.assignee?.fullName ? <span className="row" style={{ gap: 6 }} title={card.task.assignee.fullName}><Avatar name={card.task.assignee.fullName} size="xs" /><span className="muted truncate" style={{ maxWidth: 110 }}>{card.task.assignee.fullName}</span></span> : <span className="muted">Unassigned</span>)}
-      </div>
-      {!isCheck && (
-        <div className="row wrap" style={{ marginTop: 6, marginLeft: 28, gap: 10 }}>
-          {card.task.dueDate && <span className="small" style={{ color: overdue ? 'var(--danger)' : 'var(--muted)', fontWeight: overdue ? 700 : undefined }}>📅 {fmtDateTime(card.task.dueDate)}{overdue ? ' · overdue' : ''}</span>}
-          {comments > 0 && <span className="small faint row" style={{ gap: 4 }}><MessageSquare size={12} /> {comments}</span>}
+      <div style={{ padding: hasCover ? 12 : 0 }}>
+        <div className="row" style={{ gap: 8, alignItems: 'flex-start', marginBottom: 4 }}>
+          {!isCheck && (
+            <span style={{ marginTop: 1 }}>
+              <TaskCheck
+                checked={!!selected}
+                done={done}
+                selectMode={!checkMeansDone}
+                onToggle={onToggleCheck}
+                labelText={title}
+              />
+            </span>
+          )}
+          <div style={{ fontWeight: 550, textDecoration: done ? 'line-through' : undefined, color: done ? 'var(--muted)' : undefined, flex: 1, minWidth: 0 }}>{title}</div>
+          {isCheck && <Avatar name="You" size="xs" />}
         </div>
-      )}
-      <div className="row between wrap" style={{ marginTop: 10, gap: 6 }} onClick={(e) => e.stopPropagation()}>
-        <select
-          className="input"
-          value={card.status}
-          onChange={(e) => onMove(e.target.value)}
-          aria-label={`Change status of ${title}`}
-          style={{ width: 'auto', height: 32, fontSize: 12, padding: '0 8px' }}
-        >
-          {TASK_STATUSES.map((s) => (
-            <option key={s} value={s}>{label(s)}</option>
-          ))}
-        </select>
         {isCheck ? (
-          <button type="button" className="small" onClick={onEvidence} style={{ background: 'none', border: 0, color: 'var(--brand)', cursor: 'pointer', fontWeight: 600 }}>
-            Evidence{evidenceCount ? ` (${evidenceCount})` : ''}
-          </button>
+          <div className="small muted" style={{ marginLeft: 28 }}>
+            Checklist · {card.row.item.position}
+            <div className="faint">{scheduleText(card.row.item.recurrence, card.row.item.weekdays)}{card.row.item.dueTime ? ` · due ${card.row.item.dueTime}` : ''}</div>
+            {card.row.overdue && card.row.status === 'PENDING' && <div style={{ color: 'var(--danger)', fontWeight: 600 }}>Overdue</div>}
+          </div>
         ) : (
-          <span className="small faint">{comments} comment{comments === 1 ? '' : 's'}</span>
+          <div className="small muted" style={{ marginLeft: 28 }}>{card.task.project?.name ?? ''}</div>
         )}
+        <div className="row between small" style={{ marginTop: 8, marginLeft: isCheck ? 0 : 28 }}>
+          {isCheck ? <StatusBadge status={card.row.item.priority} /> : <StatusBadge status={card.task.priority} />}
+          {!isCheck && (card.task.assignee?.fullName ? <span className="row" style={{ gap: 6 }} title={card.task.assignee.fullName}><Avatar name={card.task.assignee.fullName} size="xs" /><span className="muted truncate" style={{ maxWidth: 110 }}>{card.task.assignee.fullName}</span></span> : <span className="muted">Unassigned</span>)}
+        </div>
+        {!isCheck && (
+          <div className="row wrap" style={{ marginTop: 6, marginLeft: 28, gap: 10 }}>
+            {card.task.dueDate && <span className="small" style={{ color: overdue ? 'var(--danger)' : 'var(--muted)', fontWeight: overdue ? 700 : undefined }}>📅 {fmtDateTime(card.task.dueDate)}{overdue ? ' · overdue' : ''}</span>}
+            {comments > 0 && <span className="small faint row" style={{ gap: 4 }}><MessageSquare size={12} /> {comments}</span>}
+          </div>
+        )}
+        <div className="row between wrap" style={{ marginTop: 10, gap: 6 }} onClick={(e) => e.stopPropagation()}>
+          <select
+            className="input"
+            value={currentCol}
+            onChange={(e) => onMove(e.target.value)}
+            aria-label={`Change column of ${title}`}
+            style={{ width: 'auto', maxWidth: '100%', height: 32, fontSize: 12, padding: '0 8px' }}
+          >
+            {moveOptions.map((s) => (
+              <option key={s.key} value={s.key}>{s.name}</option>
+            ))}
+          </select>
+          {isCheck ? (
+            <button type="button" className="small" onClick={onEvidence} style={{ background: 'none', border: 0, color: 'var(--brand)', cursor: 'pointer', fontWeight: 600 }}>
+              Evidence{evidenceCount ? ` (${evidenceCount})` : ''}
+            </button>
+          ) : (
+            <span className="small faint">{comments} comment{comments === 1 ? '' : 's'}</span>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -605,17 +869,26 @@ function TaskForm({
   projects,
   people,
   selected,
+  defaultStatus = 'NOT_STARTED',
+  defaultBoardLane = '',
 }: {
   id: string;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   projects: Array<{ id: string; name: string }>;
   people: any[];
   selected: string;
+  defaultStatus?: string;
+  defaultBoardLane?: string;
 }) {
   const [assignee, setAssignee] = useState('');
+  const [coverColor, setCoverColor] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
   const chosen = people.find((p) => p.id === assignee);
   return (
     <form id={id} className="stack" onSubmit={onSubmit} style={{ gap: 18 }}>
+      <input type="hidden" name="boardLane" value={defaultBoardLane} />
+      <input type="hidden" name="coverColor" value={coverColor} />
+      <input type="hidden" name="coverUrl" value={coverUrl} />
       {/* Title leads the form, like a document heading. */}
       <div className="stack" style={{ gap: 6 }}>
         <input
@@ -680,7 +953,7 @@ function TaskForm({
         <Field label="Status">
           <div style={{ position: 'relative' }}>
             <FieldIcon><CircleDashed size={15} /></FieldIcon>
-            <select className="input" name="status" defaultValue="NOT_STARTED" style={{ paddingLeft: 36 }}>
+            <select className="input" name="status" defaultValue={defaultStatus} style={{ paddingLeft: 36 }}>
               {TASK_STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
             </select>
           </div>
@@ -700,6 +973,16 @@ function TaskForm({
           </select>
         </Field>
       </div>
+
+      <Field label="Cover banner">
+        <CoverPicker
+          coverColor={coverColor}
+          coverUrl={coverUrl}
+          onColor={setCoverColor}
+          onUrl={setCoverUrl}
+          onClear={() => { setCoverColor(''); setCoverUrl(''); }}
+        />
+      </Field>
     </form>
   );
 }
@@ -710,9 +993,11 @@ function ClickUpListView({
   tasks,
   scope,
   showClosed,
+  selecting,
   selectedIds,
-  onToggle,
+  onToggleSelect,
   onToggleGroup,
+  onToggleDone,
   onOpen,
   onStatusChange,
   onAddTask,
@@ -720,9 +1005,11 @@ function ClickUpListView({
   tasks: any[];
   scope: Scope;
   showClosed: boolean;
+  selecting: boolean;
   selectedIds: Set<string>;
-  onToggle: (id: string) => void;
+  onToggleSelect: (id: string) => void;
   onToggleGroup: (ids: string[]) => void;
+  onToggleDone: (task: any) => void;
   onOpen: (id: string) => void;
   onStatusChange: (task: any, nextStatus: string) => void;
   onAddTask: () => void;
@@ -743,11 +1030,16 @@ function ClickUpListView({
         return (
           <div key={status} style={{ background: '#fff' }}>
             <div className="row" style={{ gap: 8, padding: '6px 0 8px' }}>
-              <TaskCheck
-                checked={group.length > 0 && group.every((t) => selectedIds.has(t.id))}
-                onToggle={() => onToggleGroup(group.map((t) => t.id))}
-                labelText={`${label(status)} group`}
-              />
+              {selecting ? (
+                <TaskCheck
+                  selectMode
+                  checked={group.length > 0 && group.every((t) => selectedIds.has(t.id))}
+                  onToggle={() => onToggleGroup(group.map((t) => t.id))}
+                  labelText={`${label(status)} group`}
+                />
+              ) : (
+                <span style={{ width: 20 }} />
+              )}
               <button
                 type="button"
                 onClick={() => toggle(status)}
@@ -777,7 +1069,7 @@ function ClickUpListView({
                 <table className="table" style={{ margin: 0, borderTop: '1px solid var(--border)' }}>
                   <thead>
                     <tr style={{ background: '#fff' }}>
-                      <th style={{ width: 36 }} aria-label="Select" />
+                      <th style={{ width: 36 }} aria-label={selecting ? 'Select' : 'Done'} />
                       <th style={{ width: '42%', fontSize: 12, fontWeight: 500 }}>Name</th>
                       <th style={{ fontSize: 12, fontWeight: 500 }}>Assignee</th>
                       <th style={{ fontSize: 12, fontWeight: 500 }}>Due date</th>
@@ -802,7 +1094,13 @@ function ClickUpListView({
                       return (
                       <tr key={t.id} onClick={() => onOpen(t.id)} style={{ cursor: 'pointer', background: selectedIds.has(t.id) ? 'var(--sage)' : undefined }}>
                         <td>
-                          <TaskCheck checked={selectedIds.has(t.id)} done={isDone} onToggle={() => onToggle(t.id)} labelText={t.title} />
+                          <TaskCheck
+                            checked={selectedIds.has(t.id)}
+                            done={isDone}
+                            selectMode={selecting}
+                            onToggle={() => (selecting ? onToggleSelect(t.id) : onToggleDone(t))}
+                            labelText={t.title}
+                          />
                         </td>
                         <td>
                           <div className="row" style={{ gap: 10 }}>

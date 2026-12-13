@@ -3,10 +3,12 @@ import { AccessService } from '../common/access.service';
 import { ActivityService } from '../common/activity.service';
 import { AuthUser } from '../common/decorators';
 import { SettingsService, CompanySettings } from '../common/settings.service';
-import { addDays, dateOnly, dayKey, daysBetween, isValidKey, localMinutes, minutesBetween, parseHHMM, todayKey, weekdayIso } from '../common/time';
+import { ClockService } from '../common/clock.service';
+import { addDays, dateOnly, dayKey, daysBetween, isValidKey, localMinutes, minutesBetween, parseHHMM, saturdayOfWeek, todayKey, weekdayIso, WEEKLY_WORKDAY } from '../common/time';
+import { KpisService } from '../kpis/kpis.service';
 import { PrismaService } from '../prisma/prisma.service';
 
-/** Daily items reset at midnight; weekly items reset Monday midnight and stay visible all week. */
+/** Daily items reset at midnight; weekly items are due Saturday and close Sunday midnight. */
 export function cadenceOf(recurrence: string): 'daily' | 'weekly' {
   return recurrence === 'WEEKLY' ? 'weekly' : 'daily';
 }
@@ -21,9 +23,11 @@ export function matchesRecurrence(item: { recurrence: string; weekdays?: string 
       return s.workingWeekdays.includes(wd);
     case 'SELECTED_WEEKDAYS':
       return (item.weekdays || '').split(',').map(Number).includes(wd);
-    case 'WEEKLY':
-      // Weekly items are due every day of their week (Monday-start) and reset each Monday at midnight.
-      return true;
+    case 'WEEKLY': {
+      // Weekly items are due on their chosen weekday (default Saturday).
+      const days = (item.weekdays || String(WEEKLY_WORKDAY)).split(',').map(Number).filter((n) => n >= 1 && n <= 7);
+      return (days.length ? days : [WEEKLY_WORKDAY]).includes(wd);
+    }
     case 'MONTHLY':
       // weekdays holds the day of month (1-31); defaults to the 1st
       return Number(item.weekdays || 1) === Number(dateKey.slice(8, 10));
@@ -41,6 +45,8 @@ export class ChecklistsService {
     private access: AccessService,
     private activity: ActivityService,
     private settings: SettingsService,
+    private clock: ClockService,
+    private kpis: KpisService,
   ) {}
 
   private itemData(dto: Record<string, any>): Record<string, any> {
@@ -48,6 +54,7 @@ export class ChecklistsService {
     for (const k of ITEM_FIELDS) if (dto[k] !== undefined) out[k] = dto[k] === '' ? null : dto[k];
     if (dto.assigneeId !== undefined) out.assigneeId = dto.assigneeId || null;
     if (out.recurrence && !['SELECTED_WEEKDAYS', 'WEEKLY', 'MONTHLY'].includes(out.recurrence)) out.weekdays = null;
+    if (out.recurrence === 'WEEKLY' && !out.weekdays) out.weekdays = String(WEEKLY_WORKDAY);
     return out;
   }
 
@@ -235,7 +242,7 @@ export class ChecklistsService {
   /**
    * Midnight sweep for an employee: unfinished daily items for the day that just ended are recorded
    * as MISSED, and every completed daily item is closed so tomorrow starts fresh (done → to-do).
-   * Weekly items are untouched until Monday, when the previous week is closed the same way.
+   * Weekly items are untouched until Sunday midnight, when Saturday's weekly work is closed.
    * History is never deleted: each day/week keeps its own record.
    */
   async resetChecklist(employeeId: string, opts: { day: string; weekly?: boolean }) {
@@ -254,8 +261,9 @@ export class ChecklistsService {
       select: { id: true, projectId: true, position: true, title: true, recurrence: true, weekdays: true },
     });
 
+    const closeDay = opts.weekly ? saturdayOfWeek(opts.day) : opts.day;
     const existing = await this.prisma.checklistCompletion.findMany({
-      where: { employeeId, checklistItemId: { in: items.map((i) => i.id) }, date: dateOnly(opts.day) },
+      where: { employeeId, checklistItemId: { in: items.map((i) => i.id) }, date: dateOnly(closeDay) },
       select: { checklistItemId: true, status: true },
     });
     const byItem = new Map(existing.map((c) => [c.checklistItemId, c.status]));
@@ -264,13 +272,14 @@ export class ChecklistsService {
     for (const item of items) {
       const cadence = cadenceOf(item.recurrence);
       if (opts.weekly ? cadence !== 'weekly' : cadence === 'weekly') continue;
-      if (!matchesRecurrence(item, opts.day, s)) continue;
+      const dueDay = opts.weekly ? saturdayOfWeek(opts.day) : opts.day;
+      if (!matchesRecurrence(item, dueDay, s)) continue;
       const status = byItem.get(item.id);
       const assignment = assignments.find((a) => a.projectId === item.projectId && a.position === item.position);
       if (!status) {
-        rows.push({ checklistItemId: item.id, employeeId, date: dateOnly(opts.day), status: 'MISSED', missedReason: 'Not completed before the reset', assignmentId: assignment?.id ?? null });
+        rows.push({ checklistItemId: item.id, employeeId, date: dateOnly(closeDay), status: 'MISSED', missedReason: 'Not completed before the reset', assignmentId: assignment?.id ?? null });
       } else if (['PENDING', 'IN_PROGRESS', 'BLOCKED'].includes(status)) {
-        rows.push({ checklistItemId: item.id, employeeId, date: dateOnly(opts.day), status: 'MISSED', missedReason: 'Still open at the reset', assignmentId: assignment?.id ?? null });
+        rows.push({ checklistItemId: item.id, employeeId, date: dateOnly(closeDay), status: 'MISSED', missedReason: 'Still open at the reset', assignmentId: assignment?.id ?? null });
       }
     }
     if (rows.length) await this.prisma.checklistCompletion.createMany({ data: rows, skipDuplicates: true });
@@ -322,6 +331,7 @@ export class ChecklistsService {
     // Recording for someone else (their manager, a project manager or company roles) is allowed on any past date.
     const target = dto.employeeId && dto.employeeId !== user.sub ? dto.employeeId : user.sub;
     if (target !== user.sub) await this.assertCanRecordFor(user, target, item.projectId);
+    else await this.clock.assertClockedIn(user.sub);
 
     const s = await this.settings.get();
     const today = todayKey(s.timezoneOffsetMinutes);
@@ -375,6 +385,8 @@ export class ChecklistsService {
       before: existing ? { status: existing.status } : undefined,
       after: { status: saved.status, notes: saved.notes, missedReason: saved.missedReason },
     });
+    const day = await this.buildDay(target, item.projectId, dto.date);
+    await this.kpis.syncFromChecklist(target, item.projectId, dto.date, day);
     return saved;
   }
 

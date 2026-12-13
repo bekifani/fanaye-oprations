@@ -16,11 +16,14 @@ export default function EmployeeProfilePage() {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
 
   const isSelf = id === 'me' || (!!user && id === user.id);
   const profile = useData<any>(id === 'me' ? '/employees/me' : `/employees/${id}`);
   const p = profile.data;
   const timeline = useData<any[]>(p ? `/employees/${p.id}/timeline` : null);
+  const sessions = useData<any[]>(p && user && can('employees.edit') && p.id !== user.id ? `/employees/${p.id}/sessions` : null);
   const departments = useData<any[]>(editing ? '/departments' : null);
   const people = useData<any[]>(editing ? '/employees' : null);
 
@@ -104,9 +107,6 @@ export default function EmployeeProfilePage() {
                       {['ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'RESIGNED', 'TERMINATED'].map((s) => <option key={s} value={s}>{label(s)}</option>)}
                     </select>
                   </Field>
-                  <Field label="Reset password" hint="Leave empty to keep the current password">
-                    <input className="input" type="password" name="password" minLength={8} />
-                  </Field>
                 </>
               )}
               <Field label="Phone"><input className="input" name="phone" defaultValue={p.phone ?? ''} /></Field>
@@ -159,6 +159,83 @@ export default function EmployeeProfilePage() {
           )}
         </Card>
       </div>
+
+      {fullEdit && (
+        <div style={{ marginTop: 16 }}>
+          <Card title="Account security">
+            <p className="small muted" style={{ marginTop: 0 }}>
+              A new password signs this person out of every device. Open sessions are listed below.
+            </p>
+            <div className="stack" style={{ gap: 12, maxWidth: 420 }}>
+              <Field label="New password">
+                <input className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </Field>
+              <Field label="Confirm password">
+                <input className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              </Field>
+              <div className="row">
+                <Button
+                  loading={busy}
+                  onClick={async () => {
+                    if (password.length < 8) return toast.error('Use at least 8 characters');
+                    if (password !== confirm) return toast.error('Passwords do not match');
+                    setBusy(true);
+                    try {
+                      await api(`/employees/${p.id}/reset-password`, { method: 'POST', body: { password } });
+                      toast.success('Password reset. They need to sign in again.');
+                      setPassword('');
+                      setConfirm('');
+                      sessions.reload();
+                      timeline.reload();
+                    } catch (err) {
+                      toast.error(errMsg(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Reset password
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await api(`/employees/${p.id}/sessions/revoke`, { method: 'POST' });
+                      toast.success('Signed out of every device');
+                      sessions.reload();
+                    } catch (err) {
+                      toast.error(errMsg(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Sign out everywhere
+                </Button>
+              </div>
+            </div>
+            <div style={{ marginTop: 16 }}>
+              {(sessions.data ?? []).length === 0 ? (
+                <span className="small faint">No open sessions.</span>
+              ) : (
+                <table className="table">
+                  <thead><tr><th>Device</th><th>Last used</th></tr></thead>
+                  <tbody>
+                    {(sessions.data ?? []).map((s: any) => (
+                      <tr key={s.id}>
+                        <td className="small">{s.userAgent || 'Unknown device'}{s.ip ? ` · ${s.ip}` : ''}</td>
+                        <td className="small muted">{fmtDateTime(s.lastUsedAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </Card>
+        </div>
+      )}
 
       <div style={{ marginTop: 16 }}>
         <Card title="Timeline" flush>

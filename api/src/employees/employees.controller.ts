@@ -48,6 +48,12 @@ class SelfUpdateDto {
   @IsOptional() @IsString() emergencyContact?: string;
 }
 
+class ResetPasswordDto {
+  @IsString()
+  @MinLength(8)
+  password: string;
+}
+
 class CreateDepartmentDto {
   @IsString()
   @MinLength(2)
@@ -92,6 +98,21 @@ export class EmployeesController {
   @Patch(':id')
   update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateEmployeeDto) {
     return this.svc.update(user, id, dto);
+  }
+
+  @Get(':id/sessions')
+  sessions(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.sessions(user, id);
+  }
+
+  @Post(':id/sessions/revoke')
+  revokeSessions(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.revokeSessions(user, id);
+  }
+
+  @Post(':id/reset-password')
+  resetPassword(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: ResetPasswordDto) {
+    return this.svc.resetPassword(user, id, dto.password);
   }
 
   @Get(':id/timeline')

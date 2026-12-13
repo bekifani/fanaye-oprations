@@ -10,8 +10,11 @@ import {
   localMinutes,
   minutesBetween,
   parseHHMM,
+  saturdayOfWeek,
   todayKey,
   weekdayIso,
+  weekdayName,
+  WEEKLY_WORKDAY,
 } from '../common/time';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -59,8 +62,21 @@ export class AttendanceService {
       clockedIn: !!rec?.clockIn && !rec?.clockOut,
       onBreak: !!rec?.breakStartedAt,
       metrics: recordMetrics(rec, s),
-      workday: this.isWorkday(s, today),
-      schedule: { workStart: s.workStart, workEnd: s.workEnd, graceMinutes: s.graceMinutes },
+      workday: this.isWorkday(s, today) || weekdayIso(today) === WEEKLY_WORKDAY,
+      nowMinutes: localMinutes(new Date(), s.timezoneOffsetMinutes),
+      schedule: {
+        workStart: s.workStart,
+        workEnd: s.workEnd,
+        graceMinutes: s.graceMinutes,
+        lunchStart: '12:00',
+        clockOutReminder: '17:00',
+      },
+      weekly: {
+        weekday: 'Saturday',
+        date: saturdayOfWeek(today),
+        isToday: weekdayIso(today) === WEEKLY_WORKDAY,
+        todayName: weekdayName(today),
+      },
     };
   }
 
@@ -68,7 +84,30 @@ export class AttendanceService {
     const { s, today } = await this.today();
     const now = new Date();
     const existing = await this.todayRecord(user.sub, today);
-    if (existing?.clockIn) throw new ConflictException('You have already clocked in today');
+    if (existing?.clockIn && !existing.clockOut) {
+      throw new ConflictException('You are already clocked in');
+    }
+    // Coming back after a clock-out: keep the first clock-in, count time away as a break.
+    if (existing?.clockIn && existing.clockOut) {
+      const away = minutesBetween(existing.clockOut, now);
+      const rec = await this.prisma.attendanceRecord.update({
+        where: { id: existing.id },
+        data: {
+          clockOut: null,
+          breakStartedAt: null,
+          breakMinutes: existing.breakMinutes + away,
+        },
+      });
+      await this.activity.log({
+        actorId: user.sub,
+        subjectId: user.sub,
+        type: 'CLOCK_IN',
+        summary: 'Clocked in again',
+        entityType: 'AttendanceRecord',
+        entityId: rec.id,
+      });
+      return rec;
+    }
     const late = localMinutes(now, s.timezoneOffsetMinutes) > parseHHMM(s.workStart) + s.graceMinutes;
     const data = { clockIn: now, status: late ? ('LATE' as const) : ('PRESENT' as const) };
     const rec = existing
@@ -88,8 +127,7 @@ export class AttendanceService {
   async clockOut(user: AuthUser) {
     const { today } = await this.today();
     const rec = await this.todayRecord(user.sub, today);
-    if (!rec?.clockIn) throw new BadRequestException('You have not clocked in today');
-    if (rec.clockOut) throw new ConflictException('You have already clocked out today');
+    if (!rec?.clockIn || rec.clockOut) throw new BadRequestException('Clock in before you clock out');
     const now = new Date();
     let breakMinutes = rec.breakMinutes;
     if (rec.breakStartedAt) breakMinutes += minutesBetween(rec.breakStartedAt, now);

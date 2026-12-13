@@ -21,8 +21,10 @@ import {
   Home,
   LayoutDashboard,
   Loader2,
+  LogIn,
   LogOut,
   Menu,
+  Coffee,
   NotebookPen,
   PanelLeftOpen,
   Repeat,
@@ -36,8 +38,11 @@ import {
 import { useAuth, useProjects, ROLE_LABEL } from '../lib/session';
 import { api } from '../lib/api';
 import { todayLong } from '../lib/format';
-import { Alert, Avatar, Loading, ProjectLogo } from './ui';
+import { Alert, Avatar, Loading, ProjectLogo, errMsg, useToast } from './ui';
 import { usePermissions } from '../lib/permissions';
+import { notifyClockChange, useClock } from '../lib/clock';
+import { AttendanceReminders } from './attendance-reminders';
+import { PwaInstallButton, PwaInstallCard } from './pwa';
 import { projectEmoji } from './Logo';
 
 type NavItem = {
@@ -246,6 +251,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell" data-collapsed={collapsed ? 'true' : 'false'} data-nav-open={navOpen ? 'true' : 'false'}>
+      <AttendanceReminders />
+      <PwaInstallCard />
       {isNavigating && <div className="nav-progress" aria-hidden />}
       {/* Full-width compact topbar */}
       <header className="topbar">
@@ -259,6 +266,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <QuickJump groups={visibleGroups} projects={projects} />
 
         <div className="topbar-right">
+          <HeaderClock />
           <span className="topbar-date small muted">{todayLong()}</span>
           <NotificationsButton />
           <UserMenu />
@@ -588,6 +596,64 @@ function ProjectSwitcher() {
   );
 }
 
+function HeaderClock() {
+  const clock = useClock();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function act(path: string, done: string) {
+    setBusy(true);
+    try {
+      await api(path, { method: 'POST' });
+      toast.success(done);
+      notifyClockChange();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (clock.loading) return null;
+
+  return (
+    <div className="topbar-clock">
+      {clock.clockedIn ? (
+        <>
+          <span className="topbar-clock-status">
+            <span className="topbar-clock-dot" aria-hidden />
+            {clock.onBreak ? 'On break' : 'Clocked in'}
+          </span>
+          {clock.onBreak ? (
+            <button type="button" className="topbar-clock-btn ghost" disabled={busy} onClick={() => act('/attendance/break/end', 'Break ended')}>
+              End break
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={busy}
+              title="Start lunch break"
+              aria-label="Start lunch break"
+              onClick={() => act('/attendance/break/start', 'Break started')}
+            >
+              <Coffee size={16} />
+            </button>
+          )}
+          <button type="button" className="topbar-clock-btn out" disabled={busy} onClick={() => act('/attendance/clock-out', 'Clocked out')}>
+            Clock out
+          </button>
+        </>
+      ) : (
+        <button type="button" className="topbar-clock-btn in" disabled={busy} onClick={() => act('/attendance/clock-in', 'Clocked in')}>
+          <LogIn size={14} />
+          Clock in
+        </button>
+      )}
+    </div>
+  );
+}
+
 function NotificationsButton() {
   const [count, setCount] = useState(0);
   const pathname = usePathname();
@@ -634,6 +700,7 @@ function UserMenu() {
           <Link href="/settings?tab=password" className="project-option small" onClick={() => setOpen(false)} role="menuitem">
             <Settings size={16} /> Change password
           </Link>
+          <PwaInstallButton />
           <button className="project-option small" role="menuitem" onClick={() => { logout(); router.replace('/login'); }}>
             <LogOut size={16} /> Sign out
           </button>

@@ -7,5 +7,6 @@ import { SessionsCleanup } from './sessions-cleanup';
 @Module({
   controllers: [AuthController],
   providers: [AuthService, InvitesService, SessionsCleanup],
+  exports: [AuthService],
 })
 export class AuthModule {}

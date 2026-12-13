@@ -127,7 +127,8 @@ export default function KpisPage() {
             <>
               <div style={autoGrid(190)}>
                 <Metric label="Weighted performance" value={fmtPct(p?.weighted ?? null)} sub="Approved results, weighted by KPI" />
-                <Metric label="KPIs" value={items.length} />
+                <Metric label="Daily checklist" value={p?.ops?.dailyPct != null ? `${p.ops.dailyPct}%` : '—'} sub="Filled from completed daily work" />
+                <Metric label="Weekly checklist" value={p?.ops?.weeklyPct != null ? `${p.ops.weeklyPct}%` : '—'} sub="Filled from Saturday weekly work" />
                 <Metric label="Awaiting review" value={items.reduce((s, i) => s + (i.pendingCount ?? 0), 0)} />
               </div>
               <div style={{ marginTop: 16 }} className="card card-flush">

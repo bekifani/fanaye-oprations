@@ -20,10 +20,21 @@ const MATRIX_ROLES = [
 export class PermissionsService implements OnModuleInit {
   constructor(private prisma: PrismaService) {}
 
-  /** First run only: if no company-role grants exist yet, apply the starting defaults. */
+  /** First run: fill the matrix. Later boots: grant defaults to any new role that still has none. */
   async onModuleInit() {
     const count = await this.prisma.rolePermission.count({ where: { subjectType: 'ROLE' } });
-    if (count === 0) await this.applyDefaults();
+    if (count === 0) {
+      await this.applyDefaults();
+      return;
+    }
+    for (const [role, keys] of Object.entries(ROLE_DEFAULTS)) {
+      const existing = await this.prisma.rolePermission.count({ where: { subjectType: 'ROLE', subject: role } });
+      if (existing > 0) continue;
+      await this.prisma.rolePermission.createMany({
+        data: keys.map((permission) => ({ subjectType: 'ROLE', subject: role, permission })),
+        skipDuplicates: true,
+      });
+    }
   }
 
   async applyDefaults() {

@@ -3,7 +3,7 @@ import { AccessService } from '../common/access.service';
 import { ActivityService } from '../common/activity.service';
 import { AuthUser } from '../common/decorators';
 import { SettingsService } from '../common/settings.service';
-import { addDays, dateOnly, round1, todayKey } from '../common/time';
+import { addDays, dateOnly, round1, saturdayOfWeek, todayKey, weekdayName, WEEKLY_WORKDAY } from '../common/time';
 import { PrismaService } from '../prisma/prisma.service';
 import { AttendanceService, recordMetrics } from '../attendance/attendance.service';
 import { ChecklistsService } from '../checklists/checklists.service';
@@ -187,8 +187,11 @@ export class DashboardService {
     const selectedId = projectId && projectMap.has(projectId) ? projectId : projects[0]?.project.id;
     const selected = selectedId ? projectMap.get(selectedId) : null;
 
-    const [checklist, kpis, tasks, attendance, unread, activity] = await Promise.all([
+    const weeklyDate = saturdayOfWeek(today);
+    const isWeeklyDay = today === weeklyDate;
+    const [checklist, weeklyPack, kpis, tasks, attendance, unread, activity] = await Promise.all([
       selectedId ? this.checklists.buildDay(user.sub, selectedId, today) : Promise.resolve(null),
+      selectedId && weeklyDate !== today ? this.checklists.buildDay(user.sub, selectedId, weeklyDate) : Promise.resolve(null),
       selectedId ? this.kpis.performance(user.sub, today, selectedId) : Promise.resolve(null),
       this.prisma.task.findMany({
         where: {
@@ -214,6 +217,23 @@ export class DashboardService {
       projects,
       selectedProject: selected ? { id: selectedId, ...selected.project, positions: selected.positions } : null,
       checklist,
+      weeklyChecklist: {
+        date: weeklyDate,
+        locked: !isWeeklyDay,
+        rows: (isWeeklyDay ? checklist?.rows : weeklyPack?.rows)?.filter((r: any) => r.cadence === 'weekly') ?? [],
+      },
+      rhythm: {
+        today,
+        weekday: weekdayName(today),
+        weeklyWorkday: WEEKLY_WORKDAY,
+        weeklyDate,
+        isWeeklyDay,
+        message: isWeeklyDay
+          ? 'Saturday is weekly work day. Complete this week’s tasks together with today’s daily list.'
+          : weeklyDate > today
+            ? `Weekly work is on Saturday ${weeklyDate}. Today is for daily tasks only.`
+            : `Weekly work was Saturday ${weeklyDate}. Next weekly day is next Saturday.`,
+      },
       kpis,
       tasks,
       attendance: {

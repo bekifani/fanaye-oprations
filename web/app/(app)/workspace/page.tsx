@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { Clock, Coffee, LogIn, LogOut } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Clock } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth, useProjects } from '@/lib/session';
 import { useData } from '@/lib/useData';
@@ -24,30 +24,25 @@ export default function WorkspacePage() {
 
   const d = ws.data;
   // Evidence for the open dialog comes from the live checklist data, so uploads appear immediately.
-  const evidRow = evid && d?.checklist ? d.checklist.rows.find((r: any) => r.item.id === evid.row.item.id) : null;
-  // Daily items reset every midnight; weekly items stay all week and reset Monday.
+  const evidRow = evid && d?.checklist
+    ? [...(d.checklist.rows ?? []), ...(d.weeklyChecklist?.rows ?? [])].find((r: any) => r.item.id === evid.row.item.id)
+    : null;
   const dailyRows: any[] = (d?.checklist?.rows ?? []).filter((r: any) => r.cadence !== 'weekly');
-  const weeklyRows: any[] = (d?.checklist?.rows ?? []).filter((r: any) => r.cadence === 'weekly');
+  const weeklyRows: any[] = d?.weeklyChecklist?.rows ?? (d?.checklist?.rows ?? []).filter((r: any) => r.cadence === 'weekly');
+  const weeklyLocked = !!d?.weeklyChecklist?.locked;
 
-  async function attendance(path: string, done: string) {
-    setBusy(true);
-    try {
-      await api(path, { method: 'POST' });
-      toast.success(done);
-      ws.reload();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  useEffect(() => {
+    const on = () => ws.reload();
+    window.addEventListener('ops:clock', on);
+    return () => window.removeEventListener('ops:clock', on);
+  }, [ws.reload]);
 
-  async function record(row: any, status: string, missedReason?: string) {
+  async function record(row: any, status: string, missedReason?: string, date?: string) {
     setBusy(true);
     try {
       await api('/checklists/completions', {
         method: 'POST',
-        body: { checklistItemId: row.item.id, date: d.checklist.date, status, missedReason },
+        body: { checklistItemId: row.item.id, date: date ?? d.checklist.date, status, missedReason },
       });
       toast.success(`${row.item.title}: ${label(status).toLowerCase()}`);
       ws.reload();
@@ -59,9 +54,9 @@ export default function WorkspacePage() {
   }
 
   /** Opens the evidence dialog for a checklist row; the record is created first if it does not exist yet. */
-  async function openEvidence(row: any) {
+  async function openEvidence(row: any, date?: string) {
     try {
-      const refId = await ensureCompletion(row, d.checklist.date);
+      const refId = await ensureCompletion(row, date ?? d.checklist.date);
       setEvid({ row, refId });
       ws.reload();
     } catch (e) {
@@ -90,28 +85,6 @@ export default function WorkspacePage() {
       <PageHeader
         title={`Good ${greeting()}, ${user.fullName.split(' ')[0]}`}
         subtitle={hasSelected ? `${d.selectedProject.name} · ${d.selectedProject.positions.join(', ')}` : 'You are not assigned to a project yet.'}
-        actions={
-          <>
-            {!clockedIn && (
-              <Button icon={<LogIn size={16} />} loading={busy} onClick={() => attendance('/attendance/clock-in', 'Clocked in')}>
-                Clock in
-              </Button>
-            )}
-            {clockedIn && (
-              <>
-                <Button variant="secondary" icon={<Coffee size={16} />} disabled={busy} onClick={() => attendance('/attendance/break/start', 'Break started')}>
-                  Start break
-                </Button>
-                <Button variant="secondary" disabled={busy} onClick={() => attendance('/attendance/break/end', 'Break ended')}>
-                  End break
-                </Button>
-                <Button variant="danger" icon={<LogOut size={16} />} disabled={busy} onClick={() => attendance('/attendance/clock-out', 'Clocked out')}>
-                  Clock out
-                </Button>
-              </>
-            )}
-          </>
-        }
       />
 
       {!hasSelected && (
@@ -125,14 +98,29 @@ export default function WorkspacePage() {
       <div style={autoGrid(190)}>
         <Metric
           label="Today"
-          value={clockedIn ? 'Clocked in' : rec?.clockOut ? 'Finished' : 'Not clocked in'}
+          value={clockedIn ? 'Clocked in' : rec?.clockOut ? 'Clocked out' : 'Not clocked in'}
           sub={rec?.clockIn ? `In at ${fmtDateTime(rec.clockIn)}` : 'No clock-in recorded'}
           icon={<Clock size={16} />}
         />
         <Metric label="Checklist" value={`${d.checklist?.summary?.completed ?? 0}/${d.checklist?.rows?.length ?? 0}`} sub="Items completed today" />
-        <Metric label="Weighted KPI" value={fmtPct(d.kpis?.weighted ?? null)} sub="Approved reports, this week" />
+        <Metric
+          label="Weighted KPI"
+          value={fmtPct(d.kpis?.weighted ?? null)}
+          sub={d.kpis?.ops?.dailyPct != null ? `Checklist ${d.kpis.ops.dailyPct}%` : 'Approved reports, this week'}
+        />
         <Metric label="Open tasks" value={d.tasks.length} sub={`${d.unreadNotifications} unread notifications`} />
       </div>
+
+      {d.rhythm && (
+        <div style={{ marginTop: 16 }}>
+          <Alert tone={d.rhythm.isWeeklyDay ? 'warning' : 'info'}>{d.rhythm.message}</Alert>
+        </div>
+      )}
+      {!clockedIn && (
+        <div style={{ marginTop: 12 }}>
+          <Alert tone="warning">Clock in to start today’s work. Task progress and checklist ticks stay locked until you do.</Alert>
+        </div>
+      )}
 
       {d.checklist && (
         <div style={{ marginTop: 16 }} className="stack">
@@ -141,19 +129,29 @@ export default function WorkspacePage() {
               rowKey={(r: any) => r.item.id}
               rows={dailyRows}
               empty={<EmptyState title="Nothing scheduled today" />}
-              columns={CHECKLIST_COLUMNS({ openEvidence, record, setMissing, busy })}
+              columns={CHECKLIST_COLUMNS({
+                openEvidence: (r) => openEvidence(r, d.checklist.date),
+                record: (r, status) => record(r, status, undefined, d.checklist.date),
+                setMissing,
+                busy: busy || !clockedIn,
+              })}
             />
           </Card>
           <Card
-            title="This week's checklist"
-            actions={<span className="small muted">Resets Monday · {d.checklist.summary?.weeklyDone ?? 0}/{d.checklist.summary?.weeklyTotal ?? 0} done</span>}
+            title={d.rhythm?.isWeeklyDay ? "Saturday — this week's tasks" : 'Weekly tasks (Saturday)'}
+            actions={<span className="small muted">{d.weeklyChecklist?.date}{weeklyLocked ? ' · locked until Saturday' : ''}</span>}
             flush
           >
             <Table
               rowKey={(r: any) => r.item.id}
               rows={weeklyRows}
-              empty={<EmptyState title="No weekly items" body="Weekly tasks appear here and stay until the week resets on Monday." />}
-              columns={CHECKLIST_COLUMNS({ openEvidence, record, setMissing, busy })}
+              empty={<EmptyState title="No weekly items" body="Weekly tasks are presented on Saturday, with that day’s daily list." />}
+              columns={CHECKLIST_COLUMNS({
+                openEvidence: (r) => openEvidence(r, d.weeklyChecklist?.date),
+                record: (r, status) => record(r, status, undefined, d.weeklyChecklist?.date),
+                setMissing,
+                busy: busy || !clockedIn || weeklyLocked,
+              })}
             />
           </Card>
         </div>

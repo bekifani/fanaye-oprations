@@ -122,7 +122,7 @@ export class ChecklistsController {
     const today = todayKey(s.timezoneOffsetMinutes);
     const yesterday = addDays(today, -1);
     const daily = await this.svc.resetAllChecklists({ day: yesterday, weekly: false });
-    const weekly = weekdayIso(today) === 1 ? await this.svc.resetAllChecklists({ day: yesterday, weekly: true }) : null;
+    const weekly = weekdayIso(today) === 7 ? await this.svc.resetAllChecklists({ day: yesterday, weekly: true }) : null;
     return { day: yesterday, daily, weekly };
   }
 }

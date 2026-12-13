@@ -4,7 +4,7 @@ import { AccessService } from '../common/access.service';
 import { ActivityService } from '../common/activity.service';
 import { AuthUser } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
-import { publicEmployee } from '../auth/auth.service';
+import { AuthService, publicEmployee } from '../auth/auth.service';
 
 /** Company roles that count as administrator roles (granting them needs employees.assign_admin). */
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN'];
@@ -23,7 +23,12 @@ const EDITABLE_FIELDS = [
 
 @Injectable()
 export class EmployeesService {
-  constructor(private prisma: PrismaService, private access: AccessService, private activity: ActivityService) {}
+  constructor(
+    private prisma: PrismaService,
+    private access: AccessService,
+    private activity: ActivityService,
+    private auth: AuthService,
+  ) {}
 
   /** Opening the employee directory (permission page.employees). */
   private assertDirectory(user: AuthUser) {
@@ -134,8 +139,12 @@ export class EmployeesService {
     const before = await this.prisma.employee.findUnique({ where: { id } });
     if (!before) throw new NotFoundException('Employee not found');
     const data: Record<string, any> = this.fields(dto);
-    if (dto.password) data.passwordHash = await bcrypt.hash(dto.password, 10);
     const after = await this.prisma.employee.update({ where: { id }, data });
+    if (dto.password) await this.auth.adminResetPassword(user, id, String(dto.password));
+    const locked = ['SUSPENDED', 'RESIGNED', 'TERMINATED'];
+    if (dto.status && locked.includes(dto.status) && !locked.includes(before.status)) {
+      await this.auth.revokeSessions(user.sub, id);
+    }
     await this.activity.log({
       actorId: user.sub,
       subjectId: id,
@@ -147,6 +156,25 @@ export class EmployeesService {
       after: this.auditView(after),
     });
     return publicEmployee(after);
+  }
+
+  async sessions(user: AuthUser, id: string) {
+    this.assertDirectory(user);
+    this.assertPermission(user, 'employees.edit', 'You do not have permission to manage accounts');
+    if (user.sub !== id) await this.get(user, id);
+    return this.auth.listSessions(id);
+  }
+
+  async revokeSessions(user: AuthUser, id: string) {
+    this.assertDirectory(user);
+    this.assertPermission(user, 'employees.edit', 'You do not have permission to manage accounts');
+    return this.auth.revokeSessions(user.sub, id);
+  }
+
+  async resetPassword(user: AuthUser, id: string, password: string) {
+    this.assertDirectory(user);
+    this.assertPermission(user, 'employees.edit', 'You do not have permission to reset passwords');
+    return this.auth.adminResetPassword(user, id, password);
   }
 
   /** Employees may update only their own contact details. */

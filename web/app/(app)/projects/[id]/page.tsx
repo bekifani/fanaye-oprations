@@ -345,7 +345,7 @@ export default function ProjectPage() {
           )}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
             <Field label="Recurrence">
-              <select className="input" value={recurrence} onChange={(e) => { setRecurrence(e.target.value); setDays([]); }}>
+              <select className="input" value={recurrence} onChange={(e) => { setRecurrence(e.target.value); setDays(e.target.value === 'WEEKLY' ? [6] : []); }}>
                 {RECURRENCES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
               </select>
             </Field>
@@ -359,7 +359,7 @@ export default function ProjectPage() {
           {(recurrence === 'SELECTED_WEEKDAYS' || recurrence === 'WEEKLY') && (
             <Field
               label={recurrence === 'WEEKLY' ? 'Day of the week' : 'Days of the week'}
-              hint={recurrence === 'WEEKLY' ? 'Choose one day' : 'Click every day this item applies to'}
+              hint={recurrence === 'WEEKLY' ? 'Saturday is the company weekly work day' : 'Click every day this item applies to'}
             >
               <WeekdayPicker value={days} onChange={setDays} single={recurrence === 'WEEKLY'} />
             </Field>

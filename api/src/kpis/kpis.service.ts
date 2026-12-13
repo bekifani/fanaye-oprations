@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { AccessService } from '../common/access.service';
 import { ActivityService } from '../common/activity.service';
 import { AuthUser } from '../common/decorators';
+import { ClockService } from '../common/clock.service';
 import { SettingsService } from '../common/settings.service';
 import { addDays, dateOnly, round1, round2, todayKey } from '../common/time';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,6 +10,9 @@ import { achievementPct, aggregate, periodWindow } from './kpi-math';
 
 const OPEN_FOR_EDIT = ['DRAFT', 'REJECTED', 'REVISION_REQUESTED'];
 const PENDING_REVIEW = ['SUBMITTED', 'UNDER_REVIEW'];
+const OPS_NOTE = 'ops:checklist';
+const DAILY_OPS_KPI = 'Daily checklist completion';
+const WEEKLY_OPS_KPI = 'Weekly checklist completion';
 
 @Injectable()
 export class KpisService {
@@ -17,6 +21,7 @@ export class KpisService {
     private access: AccessService,
     private activity: ActivityService,
     private settings: SettingsService,
+    private clock: ClockService,
   ) {}
 
   // ---------- Definitions ----------
@@ -185,7 +190,95 @@ export class KpisService {
     const totalWeight = items.reduce((s, i) => s + i.weight, 0);
     const weighted =
       totalWeight > 0 ? round1(items.reduce((s, i) => s + i.achievement * i.weight, 0) / totalWeight) : null;
-    return { employeeId, date: dateKey, weighted, items };
+    const ops = await this.opsFromItems(items);
+    return { employeeId, date: dateKey, weighted, items, ops };
+  }
+
+  private opsFromItems(items: any[]) {
+    const daily = items.find((i) => i.kpi.name === DAILY_OPS_KPI);
+    const weekly = items.find((i) => i.kpi.name === WEEKLY_OPS_KPI);
+    return {
+      dailyPct: daily?.actual ?? null,
+      weeklyPct: weekly?.actual ?? null,
+      daily: daily ? { actual: daily.actual, target: daily.target, achievement: daily.achievement } : null,
+      weekly: weekly ? { actual: weekly.actual, target: weekly.target, achievement: weekly.achievement } : null,
+    };
+  }
+
+  /** Writes checklist completion % onto the position's daily/weekly operating KPIs (auto-approved). */
+  async syncFromChecklist(employeeId: string, projectId: string, dateKey: string, day: { rows: any[] }) {
+    const assignment = await this.prisma.projectAssignment.findFirst({
+      where: { employeeId, projectId, active: true },
+      select: { position: true },
+    });
+    if (!assignment) return;
+    const score = (cadence: 'daily' | 'weekly') => {
+      const rows = (day.rows ?? []).filter((r: any) => r.cadence === cadence && r.status !== 'NOT_APPLICABLE');
+      if (!rows.length) return null;
+      const done = rows.filter((r: any) => r.status === 'COMPLETED').length;
+      return round1((done / rows.length) * 100);
+    };
+    const dailyPct = score('daily');
+    const weeklyPct = score('weekly');
+    if (dailyPct !== null) {
+      await this.upsertOpsValue(employeeId, projectId, assignment.position, DAILY_OPS_KPI, 'DAILY', dateKey, dailyPct);
+    }
+    if (weeklyPct !== null) {
+      await this.upsertOpsValue(employeeId, projectId, assignment.position, WEEKLY_OPS_KPI, 'WEEKLY', dateKey, weeklyPct);
+    }
+  }
+
+  private async upsertOpsValue(
+    employeeId: string,
+    projectId: string,
+    position: string,
+    name: string,
+    period: 'DAILY' | 'WEEKLY',
+    dateKey: string,
+    value: number,
+  ) {
+    let kpi = await this.prisma.kpiDefinition.findFirst({
+      where: { projectId, position, name, active: true },
+    });
+    if (!kpi) {
+      kpi = await this.prisma.kpiDefinition.create({
+        data: {
+          projectId,
+          position,
+          name,
+          description: 'Filled automatically from completed checklist work.',
+          measurementType: 'PERCENTAGE',
+          unit: '%',
+          target: 100,
+          period,
+          aggregation: 'LATEST',
+          weight: 1,
+          requiresEvidence: false,
+          requiresApproval: false,
+        },
+      });
+    }
+    const w = periodWindow(kpi.period, dateKey);
+    const existing = await this.prisma.kpiSubmission.findFirst({
+      where: { kpiId: kpi.id, employeeId, periodStart: dateOnly(w.start), notes: OPS_NOTE },
+    });
+    const data = {
+      value,
+      approvedValue: value,
+      status: 'APPROVED' as const,
+      notes: OPS_NOTE,
+      submittedAt: new Date(),
+      reviewedAt: new Date(),
+      periodStart: dateOnly(w.start),
+      periodEnd: dateOnly(w.end),
+    };
+    if (existing) {
+      await this.prisma.kpiSubmission.update({ where: { id: existing.id }, data });
+    } else {
+      await this.prisma.kpiSubmission.create({
+        data: { ...data, kpiId: kpi.id, employeeId },
+      });
+    }
   }
 
   /** Performance for an employee; only the employee or company-wide roles may view it. */
@@ -271,6 +364,7 @@ export class KpisService {
     if (!kpi || !kpi.active) throw new NotFoundException('KPI not found or inactive');
     const applicable = await this.applicableKpis(user.sub, kpi.projectId);
     if (!applicable.some((k) => k.id === kpi.id)) throw new ForbiddenException('This KPI is not assigned to you');
+    await this.clock.assertClockedIn(user.sub);
     if (typeof dto.value !== 'number' || Number.isNaN(dto.value) || dto.value < 0) {
       throw new BadRequestException('Enter a valid achieved value (0 or more)');
     }
@@ -355,6 +449,7 @@ export class KpisService {
     });
     if (!sub) throw new NotFoundException('Submission not found');
     if (sub.employeeId !== user.sub) throw new ForbiddenException('You can only submit your own reports');
+    await this.clock.assertClockedIn(user.sub);
     if (!OPEN_FOR_EDIT.includes(sub.status)) throw new BadRequestException('This report has already been submitted');
     if (sub.kpi.requiresEvidence && sub.evidence.length === 0) {
       throw new BadRequestException('Attach evidence before submitting this KPI');

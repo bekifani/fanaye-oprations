@@ -43,6 +43,21 @@ export function weekdayIso(key: string): number {
   return d === 0 ? 7 : d;
 }
 
+/** Saturday: the day weekly checklists and weekly recurring tasks are due. */
+export const WEEKLY_WORKDAY = 6;
+
+const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+export function weekdayName(key: string): string {
+  return WEEKDAY_NAMES[weekdayIso(key) - 1];
+}
+
+/** Saturday of the Monday-start week that contains `dateKey`. */
+export function saturdayOfWeek(dateKey: string): string {
+  const monday = addDays(dateKey, -(weekdayIso(dateKey) - 1));
+  return addDays(monday, WEEKLY_WORKDAY - 1);
+}
+
 /** Minutes since local midnight for an instant, in the company timezone. */
 export function localMinutes(d: Date, offsetMinutes: number): number {
   const l = new Date(d.getTime() + offsetMinutes * 60000);

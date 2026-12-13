@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { AccessService } from './access.service';
 import { ActivityService } from './activity.service';
+import { ClockService } from './clock.service';
 import { SettingsService } from './settings.service';
 
 /** Shared infrastructure available to every feature module. */
@@ -18,7 +19,7 @@ import { SettingsService } from './settings.service';
       }),
     }),
   ],
-  providers: [AccessService, ActivityService, SettingsService],
-  exports: [JwtModule, AccessService, ActivityService, SettingsService],
+  providers: [AccessService, ActivityService, ClockService, SettingsService],
+  exports: [JwtModule, AccessService, ActivityService, ClockService, SettingsService],
 })
 export class CommonModule {}
