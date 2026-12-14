@@ -9,7 +9,10 @@
     "start:dev": "nest start --watch",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "db:seed": "ts-node src/seed.ts"
+    "db:seed": "ts-node src/seed.ts",
+    "db:purge-work": "ts-node src/scripts/purge-fake-work.ts",
+    "db:seed-ops": "ts-node src/scripts/seed-restorch-ops.ts",
+    "db:go-live-ops": "ts-node src/scripts/purge-fake-work.ts && ts-node src/scripts/seed-restorch-ops.ts"
   },
   "prisma": {
     "seed": "ts-node src/seed.ts"

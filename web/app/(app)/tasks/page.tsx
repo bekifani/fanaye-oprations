@@ -39,9 +39,9 @@ export default function TasksPage() {
   const [scope, setScope] = useState<Scope>('mine');
   const [search, setSearch] = useState('');
   const [showClosed, setShowClosed] = useState(false);
-  // '' = all dates. Checklist items always follow the chosen day, defaulting to today.
-  const [date, setDate] = useState('');
-  const checklistDay = date || isoDate(0);
+  // Default to tomorrow for go-live. '' = all board tasks; checklists still use a concrete day.
+  const [date, setDate] = useState(() => isoDate(1));
+  const checklistDay = date || isoDate(1);
   const [creating, setCreating] = useState(false);
   const [createDefaults, setCreateDefaults] = useState<{ status?: string; boardLane?: string | null }>({});
   const [busy, setBusy] = useState(false);
@@ -325,9 +325,31 @@ export default function TasksPage() {
               { value: 'all', label: 'All tasks' },
             ]}
           />
-          <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: 'auto', height: 32, padding: '0 10px', fontSize: 12.5 }} aria-label="Filter by date" />
-          <Button size="sm" variant="secondary" onClick={() => setDate(isoDate(0))}>Today</Button>
-          {date && <Button size="sm" variant="ghost" onClick={() => setDate('')}>All dates</Button>}
+          <input
+            className="input"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            style={{ width: 'auto', height: 32, padding: '0 10px', fontSize: 12.5 }}
+            aria-label="Filter tasks and checklists by date"
+          />
+          <Button
+            size="sm"
+            variant={date === isoDate(0) ? 'secondary' : 'ghost'}
+            onClick={() => setDate(isoDate(0))}
+          >
+            Today
+          </Button>
+          <Button
+            size="sm"
+            variant={date === isoDate(1) ? 'secondary' : 'ghost'}
+            onClick={() => setDate(isoDate(1))}
+          >
+            Tomorrow
+          </Button>
+          <Button size="sm" variant={!date ? 'secondary' : 'ghost'} onClick={() => setDate('')}>
+            All dates
+          </Button>
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
           <div className="topbar-search-box" style={{ width: 200, height: 32 }}>
@@ -367,6 +389,7 @@ export default function TasksPage() {
         <p className="small muted" style={{ marginBottom: 12 }}>
           Checklist items for {new Date(`${checklistDay}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
           {' '}· {dayChecklist.data.summary?.completed ?? 0}/{dayChecklist.data.summary?.total ?? 0} done
+          {date ? ' · board tasks due this day' : ' · board shows all task dates'}
         </p>
       )}
 
@@ -671,6 +694,7 @@ export default function TasksPage() {
           selected={selected}
           defaultStatus={createDefaults.status ?? 'NOT_STARTED'}
           defaultBoardLane={createDefaults.boardLane ?? ''}
+          defaultDueDate={date || isoDate(1)}
         />
       </Modal>
 
@@ -871,6 +895,7 @@ function TaskForm({
   selected,
   defaultStatus = 'NOT_STARTED',
   defaultBoardLane = '',
+  defaultDueDate = '',
 }: {
   id: string;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
@@ -879,6 +904,7 @@ function TaskForm({
   selected: string;
   defaultStatus?: string;
   defaultBoardLane?: string;
+  defaultDueDate?: string;
 }) {
   const [assignee, setAssignee] = useState('');
   const [coverColor, setCoverColor] = useState('');
@@ -961,7 +987,7 @@ function TaskForm({
         <Field label="Due date" className="span-2">
           <div style={{ position: 'relative' }}>
             <FieldIcon><Calendar size={15} /></FieldIcon>
-            <input className="input" type="date" name="dueDate" style={{ paddingLeft: 36 }} />
+            <input className="input" type="date" name="dueDate" defaultValue={defaultDueDate} style={{ paddingLeft: 36 }} />
           </div>
         </Field>
         <Field label="Repeat" className="span-2">
